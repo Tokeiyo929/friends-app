@@ -118,6 +118,10 @@ Page({
     this.refresh();
   },
 
+  openBlog() {
+    wx.navigateTo({ url: "/pages/blog/index" });
+  },
+
   openResume() {
     wx.navigateTo({ url: "/pages/resume/resume" });
   },

@@ -1,0 +1,9 @@
+<view class="state" wx:if="{{loading}}">加载中…</view>
+<view class="state" wx:elif="{{loadErr}}">
+  <view>{{loadErr}}</view>
+  <button class="btn ghost retry" bindtap="retry">重试</button>
+</view>
+
+<view class="post" wx:else>
+  <towxml nodes="{{article}}" />
+</view>

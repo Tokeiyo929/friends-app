@@ -88,6 +88,14 @@ function deleteResume(id) {
   return request("DELETE", `/api/resume/${id}`);
 }
 
+function listPosts() {
+  return request("GET", "/blog/api/posts");
+}
+
+function getPost(id) {
+  return request("GET", `/blog/api/post/${id}`);
+}
+
 module.exports = {
   getPin,
   setPin,
@@ -99,4 +107,6 @@ module.exports = {
   createResume,
   updateResume,
   deleteResume,
+  listPosts,
+  getPost,
 };

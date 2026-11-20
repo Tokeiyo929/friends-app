@@ -42,6 +42,18 @@
   align-items: center;
   justify-content: space-between;
 }
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.blog-entry {
+  font-size: 24rpx;
+  color: #3478f6;
+  background: #f0f1f3;
+  padding: 10rpx 22rpx;
+  border-radius: 26rpx;
+}
 .resume-entry {
   font-size: 24rpx;
   color: #3478f6;

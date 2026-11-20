@@ -12,6 +12,25 @@ const json = (data, status = 200) =>
 const text = (body) =>
   new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+// ---------- 博客中转（公开，无需 PIN；源站为 GitHub Pages 上的静态博客） ----------
+const BLOG_ORIGIN = "https://tokeiyo929.github.io/blog/";
+const BLOG_CACHE_MS = 10 * 60 * 1000;
+const blogCache = new Map();
+
+async function blogFetchText(key, path) {
+  const hit = blogCache.get(key);
+  if (hit && Date.now() - hit.at < BLOG_CACHE_MS) return hit.data;
+  const res = await fetch(BLOG_ORIGIN + path);
+  if (!res.ok) {
+    const err = new Error(res.status === 404 ? "文章不存在" : "博客源站返回 " + res.status);
+    err.upstreamStatus = res.status;
+    throw err;
+  }
+  const data = await res.text();
+  blogCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
 // 日期格式沿用 JSON Resume 规范：YYYY / YYYY-MM / YYYY-MM-DD
 const DATE_RE = /^([1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]|[1-2][0-9]{3}-[0-1][0-9]|[1-2][0-9]{3})$/;
 
@@ -24,6 +43,37 @@ export default {
     }
     if (typeof env.CONTACTS_PIN !== "string" || !env.CONTACTS_PIN) {
       return json({ error: "CONTACTS_PIN missing" }, 500);
+    }
+
+    // ---------- 博客（公开接口，放在 PIN 鉴权之前） ----------
+    if (url.pathname.startsWith("/blog/")) {
+      try {
+        if (url.pathname === "/blog/api/posts" && request.method === "GET") {
+          const raw = await blogFetchText("config", "posts-config.json");
+          const config = JSON.parse(raw);
+          const posts = (Array.isArray(config.posts) ? config.posts : []).map((p) => ({
+            id: p.id,
+            title: p.title,
+            excerpt: p.excerpt,
+            date: p.date,
+            category: p.category,
+            project: p.project,
+          }));
+          return json({ posts });
+        }
+
+        const postMatch = url.pathname.match(/^\/blog\/api\/post\/(\d+)$/);
+        if (postMatch && request.method === "GET") {
+          const raw = await blogFetchText("post" + postMatch[1], `post${postMatch[1]}.md`);
+          // 剥掉 YAML front matter（标题/分类等元信息已在列表接口里）
+          const markdown = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+          return json({ id: Number(postMatch[1]), markdown });
+        }
+
+        return json({ error: "not found" }, 404);
+      } catch (e) {
+        return json({ error: String(e.message || e) }, e.upstreamStatus === 404 ? 404 : 502);
+      }
     }
 
     // ---------- 登录 ----------

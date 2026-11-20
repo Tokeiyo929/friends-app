@@ -1,6 +1,6 @@
 // 技术文档详情：拉 markdown，用 towxml 渲染（支持代码高亮/表格）
 const api = require("../../utils/api");
-const towxml = require("../../libs/towxml/index.js");
+const towxml = require("../../towxml/index.js");
 
 Page({
   data: {

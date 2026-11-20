@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "文章",
   "usingComponents": {
-    "towxml": "/libs/towxml/towxml"
+    "towxml": "/towxml/towxml"
   }
 }

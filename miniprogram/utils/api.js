@@ -72,6 +72,22 @@ function getFriend(id) {
   return request("GET", `/api/friends/${id}`);
 }
 
+function getResume() {
+  return request("GET", "/api/resume");
+}
+
+function createResume(entry) {
+  return request("POST", "/api/resume", entry);
+}
+
+function updateResume(id, entry) {
+  return request("PATCH", `/api/resume/${id}`, entry);
+}
+
+function deleteResume(id) {
+  return request("DELETE", `/api/resume/${id}`);
+}
+
 module.exports = {
   getPin,
   setPin,
@@ -79,4 +95,8 @@ module.exports = {
   login,
   listFriends,
   getFriend,
+  getResume,
+  createResume,
+  updateResume,
+  deleteResume,
 };

@@ -10,7 +10,10 @@
 
 <view wx:else class="main">
   <view class="hero">
-    <view class="hero-title">朋友 <text class="hero-count" wx:if="{{total}}">· {{total}}</text></view>
+    <view class="hero-row">
+      <view class="hero-title">朋友 <text class="hero-count" wx:if="{{total}}">· {{total}}</text></view>
+      <view class="resume-entry" bindtap="openResume" hover-class="entry-hover">📋 我的履历</view>
+    </view>
     <view class="search-box">
       <text class="search-icon">🔍</text>
       <input class="search-input" placeholder="搜索 备注 / 昵称 / 微信号 / 手机号"

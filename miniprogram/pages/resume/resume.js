@@ -1,0 +1,163 @@
+// 我的履历：教育经历 + 工作经历时间线，登录后可编辑（存服务端 resume 表）
+const api = require("../../utils/api");
+
+const KINDS = [
+  { key: "edu", label: "教育经历" },
+  { key: "work", label: "工作经历" },
+];
+
+Page({
+  data: {
+    loggedIn: false,
+    loading: true,
+    loadErr: "",
+    editing: false,
+    sections: [],
+    total: 0,
+    saving: false,
+    form: null,
+    formErr: "",
+  },
+
+  onLoad() {
+    this.setData({ loggedIn: !!api.getPin() });
+    this.load();
+  },
+
+  onPullDownRefresh() {
+    this.load();
+    wx.stopPullDownRefresh();
+  },
+
+  load() {
+    if (!this.data.loggedIn) {
+      this.setData({ loading: false, loadErr: "请先在首页输入密码登录" });
+      return;
+    }
+    this.setData({ loading: true, loadErr: "" });
+    api
+      .getResume()
+      .then((res) => {
+        const rows = res.resume || [];
+        this._rows = rows;
+        this.setData({
+          loading: false,
+          total: rows.length,
+          sections: KINDS.map((k) => ({
+            key: k.key,
+            label: k.label,
+            entries: rows.filter((r) => r.kind === k.key),
+          })),
+        });
+      })
+      .catch((e) => {
+        if (e.unauthorized) {
+          this.setData({ loading: false, loggedIn: false, loadErr: "登录已过期，请回首页重新登录" });
+          return;
+        }
+        this.setData({ loading: false, loadErr: e.message || "加载失败" });
+      });
+  },
+
+  retry() {
+    this.load();
+  },
+
+  toggleEdit() {
+    this.setData({ editing: !this.data.editing, form: null, formErr: "" });
+  },
+
+  startAdd(e) {
+    const kind = e.currentTarget.dataset.kind;
+    this.setData({
+      form: { id: 0, kind, period: "", title: "", subtitle: "", detail: "" },
+      formErr: "",
+    });
+  },
+
+  startEdit(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    const row = (this._rows || []).find((r) => r.id === id);
+    if (!row) return;
+    this.setData({
+      form: {
+        id: row.id,
+        kind: row.kind,
+        period: row.period,
+        title: row.title,
+        subtitle: row.subtitle || "",
+        detail: row.detail || "",
+      },
+      formErr: "",
+    });
+  },
+
+  cancelForm() {
+    this.setData({ form: null, formErr: "" });
+  },
+
+  noop() {},
+
+  onField(e) {
+    const field = e.currentTarget.dataset.field;
+    this.setData({ ["form." + field]: e.detail.value, formErr: "" });
+  },
+
+  saveForm() {
+    const f = this.data.form;
+    if (!f) return;
+    const period = (f.period || "").trim();
+    const title = (f.title || "").trim();
+    if (!period || !title) {
+      this.setData({ formErr: "时间段和名称都要填" });
+      return;
+    }
+    if (this.data.saving) return;
+    this.setData({ saving: true });
+    const payload = {
+      kind: f.kind,
+      period,
+      title,
+      subtitle: (f.subtitle || "").trim(),
+      detail: (f.detail || "").trim(),
+    };
+    const call = f.id ? api.updateResume(f.id, payload) : api.createResume(payload);
+    call
+      .then(() => {
+        this.setData({ saving: false, form: null });
+        this.load();
+      })
+      .catch((e) => {
+        if (e.unauthorized) {
+          this.setData({ saving: false, loggedIn: false, form: null, loadErr: "登录已过期，请回首页重新登录" });
+          return;
+        }
+        this.setData({ saving: false, formErr: e.message || "保存失败" });
+      });
+  },
+
+  delEntry(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    const row = (this._rows || []).find((r) => r.id === id);
+    if (!row) return;
+    wx.showModal({
+      title: "删除这条经历？",
+      content: row.title,
+      confirmText: "删除",
+      confirmColor: "#ff3b30",
+      success: (res) => {
+        if (!res.confirm) return;
+        api
+          .deleteResume(id)
+          .then(() => this.load())
+          .catch((err) => {
+            if (err.unauthorized) {
+              this.setData({ loggedIn: false, loadErr: "登录已过期，请回首页重新登录" });
+              return;
+            }
+            wx.showToast({ title: err.message || "删除失败", icon: "none" });
+          });
+      },
+    });
+  },
+});

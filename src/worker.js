@@ -12,6 +12,9 @@ const json = (data, status = 200) =>
 const text = (body) =>
   new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+// 日期格式沿用 JSON Resume 规范：YYYY / YYYY-MM / YYYY-MM-DD
+const DATE_RE = /^([1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]|[1-2][0-9]{3}-[0-1][0-9]|[1-2][0-9]{3})$/;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -82,24 +85,25 @@ export default {
         // ---------- 个人履历 ----------
         if (url.pathname === "/api/resume" && request.method === "GET") {
           const rows = await sql`
-            SELECT id, kind, period, title, subtitle, detail, sort_order
-            FROM resume ORDER BY kind, sort_order, id`;
+            SELECT id, kind, start_date, end_date, title, subtitle, detail
+            FROM resume ORDER BY kind, start_date DESC, id DESC`;
           return json({ resume: rows });
         }
 
         if (url.pathname === "/api/resume" && request.method === "POST") {
           const b = await request.json();
           const kind = b.kind === "work" ? "work" : "edu";
-          const period = typeof b.period === "string" ? b.period.trim() : "";
+          const start = typeof b.start_date === "string" ? b.start_date.trim() : "";
+          const end = typeof b.end_date === "string" ? b.end_date.trim() : "";
           const title = typeof b.title === "string" ? b.title.trim() : "";
-          if (!period || !title) return json({ error: "时间段和名称必填" }, 400);
+          if (!start || !title) return json({ error: "开始时间和名称必填" }, 400);
+          if (!DATE_RE.test(start)) return json({ error: "开始时间格式：2021 或 2021-09" }, 400);
+          if (end && !DATE_RE.test(end)) return json({ error: "结束时间格式：2021 或 2021-09" }, 400);
           const rows = await sql`
-            INSERT INTO resume (kind, period, title, subtitle, detail, sort_order)
-            SELECT ${kind}, ${period}, ${title},
-                   ${typeof b.subtitle === "string" ? b.subtitle.trim() : ""},
-                   ${typeof b.detail === "string" ? b.detail.trim() : ""},
-                   COALESCE(MAX(sort_order), 0) + 1
-            FROM resume WHERE kind = ${kind}
+            INSERT INTO resume (kind, start_date, end_date, title, subtitle, detail)
+            VALUES (${kind}, ${start}, ${end || null}, ${title},
+                    ${typeof b.subtitle === "string" ? b.subtitle.trim() : ""},
+                    ${typeof b.detail === "string" ? b.detail.trim() : ""})
             RETURNING *`;
           return json({ ok: true, entry: rows[0] });
         }
@@ -111,11 +115,19 @@ export default {
           const sets = [];
           const push = (col, val) => { params.push(val); sets.push(`${col} = $${params.length}`); };
           if (b.kind === "edu" || b.kind === "work") push("kind", b.kind);
-          if (typeof b.period === "string") push("period", b.period.trim());
+          if (typeof b.start_date === "string") {
+            const v = b.start_date.trim();
+            if (!DATE_RE.test(v)) return json({ error: "开始时间格式：2021 或 2021-09" }, 400);
+            push("start_date", v);
+          }
+          if (typeof b.end_date === "string") {
+            const v = b.end_date.trim();
+            if (v && !DATE_RE.test(v)) return json({ error: "结束时间格式：2021 或 2021-09" }, 400);
+            push("end_date", v || null);
+          }
           if (typeof b.title === "string") push("title", b.title.trim());
           if (typeof b.subtitle === "string") push("subtitle", b.subtitle.trim());
           if (typeof b.detail === "string") push("detail", b.detail.trim());
-          if (b.sort_order != null) push("sort_order", Number(b.sort_order) || 0);
           if (!sets.length) return json({ error: "无可更新字段" }, 400);
           params.push(Number(resumeMatch[1]));
           const rows = await sql.query(

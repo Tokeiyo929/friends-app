@@ -28,6 +28,21 @@ function dateText(iso) {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+// 履历日期（JSON Resume 风格 YYYY / YYYY-MM / YYYY-MM-DD）转中文短格式
+function ymText(value) {
+  const m = /^([1-2][0-9]{3})(?:-([0-1][0-9]))?/.exec(String(value || "").trim());
+  if (!m) return String(value || "");
+  const month = m[2] ? `${parseInt(m[2], 10)}月` : "";
+  return m[1] + "年" + month;
+}
+
+// 履历时间段：end 留空 = 至今
+function dateRangeText(start, end) {
+  const s = ymText(start);
+  if (!s) return "";
+  return end ? `${s} – ${ymText(end)}` : `${s} – 至今`;
+}
+
 // 微信地区字段是英文，详情页转成中文；不显示国家（省/市都为空时才回退到国家）
 const COUNTRY_ZH = {
   CN: "中国", AE: "阿联酋", AU: "澳大利亚", BE: "比利时", BW: "博茨瓦纳", NO: "挪威",
@@ -66,4 +81,4 @@ function regionText(c) {
   return zh(c.country, COUNTRY_ZH);
 }
 
-module.exports = { COLORS, displayName, subLine, colorFor, initialOf, dateText, regionText };
+module.exports = { COLORS, displayName, subLine, colorFor, initialOf, dateText, regionText, ymText, dateRangeText };

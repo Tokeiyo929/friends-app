@@ -1,5 +1,7 @@
 // 我的履历：教育经历 + 工作经历时间线，登录后可编辑（存服务端 resume 表）
+// 日期遵循 JSON Resume 惯例：YYYY / YYYY-MM，结束留空 = 至今，倒序展示
 const api = require("../../utils/api");
+const { dateRangeText } = require("../../utils/format");
 
 const KINDS = [
   { key: "edu", label: "教育经历" },
@@ -46,7 +48,9 @@ Page({
           sections: KINDS.map((k) => ({
             key: k.key,
             label: k.label,
-            entries: rows.filter((r) => r.kind === k.key),
+            entries: rows
+              .filter((r) => r.kind === k.key)
+              .map((r) => ({ ...r, range: dateRangeText(r.start_date, r.end_date) })),
           })),
         });
       })
@@ -70,7 +74,7 @@ Page({
   startAdd(e) {
     const kind = e.currentTarget.dataset.kind;
     this.setData({
-      form: { id: 0, kind, period: "", title: "", subtitle: "", detail: "" },
+      form: { id: 0, kind, start: "", end: "", title: "", subtitle: "", detail: "" },
       formErr: "",
     });
   },
@@ -83,7 +87,8 @@ Page({
       form: {
         id: row.id,
         kind: row.kind,
-        period: row.period,
+        start: row.start_date || "",
+        end: row.end_date || "",
         title: row.title,
         subtitle: row.subtitle || "",
         detail: row.detail || "",
@@ -106,17 +111,18 @@ Page({
   saveForm() {
     const f = this.data.form;
     if (!f) return;
-    const period = (f.period || "").trim();
+    const start = (f.start || "").trim();
     const title = (f.title || "").trim();
-    if (!period || !title) {
-      this.setData({ formErr: "时间段和名称都要填" });
+    if (!start || !title) {
+      this.setData({ formErr: "开始时间和名称都要填" });
       return;
     }
     if (this.data.saving) return;
     this.setData({ saving: true });
     const payload = {
       kind: f.kind,
-      period,
+      start_date: start,
+      end_date: (f.end || "").trim(),
       title,
       subtitle: (f.subtitle || "").trim(),
       detail: (f.detail || "").trim(),

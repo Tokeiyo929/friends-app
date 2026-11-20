@@ -24,7 +24,7 @@
           <view class="tl-line" wx:if="{{index < sec.entries.length - 1}}"></view>
         </view>
         <view class="tl-body">
-          <view class="tl-period">{{it.period}}</view>
+          <view class="tl-period">{{it.range}}</view>
           <view class="tl-title">{{it.title}}</view>
           <view class="tl-sub" wx:if="{{it.subtitle}}">{{it.subtitle}}</view>
           <view class="tl-detail" wx:if="{{it.detail}}">{{it.detail}}</view>
@@ -42,8 +42,10 @@
 <view class="form-mask" wx:if="{{form}}" bindtap="cancelForm">
   <view class="form-card" catchtap="noop">
     <view class="form-title">{{form.id ? '编辑' : '添加'}}{{form.kind === 'edu' ? '教育经历' : '工作经历'}}</view>
-    <input class="f-input" placeholder="时间段，如 2002 – 2006 / 2010 至今"
-           value="{{form.period}}" data-field="period" bindinput="onField" />
+    <input class="f-input" placeholder="开始时间，如 2021 或 2021-09"
+           value="{{form.start}}" data-field="start" bindinput="onField" />
+    <input class="f-input" placeholder="结束时间，留空 = 至今"
+           value="{{form.end}}" data-field="end" bindinput="onField" />
     <input class="f-input" placeholder="{{form.kind === 'edu' ? '学校名称' : '公司名称'}}"
            value="{{form.title}}" data-field="title" bindinput="onField" />
     <input class="f-input" placeholder="{{form.kind === 'edu' ? '专业（选填）' : '职位（选填）'}}"

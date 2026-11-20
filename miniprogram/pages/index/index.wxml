@@ -1,0 +1,51 @@
+<view wx:if="{{!loggedIn}}" class="login">
+  <view class="login-title">朋友</view>
+  <view class="login-sub">请输入访问密码</view>
+  <input class="pin-input" type="text" password="true" maxlength="12"
+         placeholder="····" value="{{pinInput}}"
+         bindinput="onPinInput" bindconfirm="doLogin" confirm-type="done" />
+  <button class="btn login-btn" bindtap="doLogin" loading="{{loggingIn}}">进入</button>
+  <view class="err" wx:if="{{loginErr}}">{{loginErr}}</view>
+</view>
+
+<view wx:else class="main">
+  <view class="hero">
+    <view class="hero-title">朋友 <text class="hero-count" wx:if="{{total}}">· {{total}}</text></view>
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input class="search-input" placeholder="搜索 备注 / 昵称 / 微信号 / 手机号"
+             value="{{keyword}}" bindinput="onSearch" confirm-type="search" />
+      <text class="search-clear" wx:if="{{keyword}}" bindtap="clearSearch">✕</text>
+    </view>
+  </view>
+
+  <view class="meta">微信好友 · 独立应用</view>
+
+  <view class="list" wx:if="{{items.length}}">
+    <view class="row" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}"
+          bindtap="openDetail" hover-class="row-hover">
+      <view class="avatar" style="background:{{item.color}}">
+        <image wx:if="{{item.avatar}}" class="avatar-img" src="{{item.avatar}}"
+               mode="aspectFill" data-index="{{index}}" binderror="onAvatarError" />
+        <text class="avatar-text">{{item.initial}}</text>
+      </view>
+      <view class="info">
+        <view class="name">
+          <text class="name-text">{{item.name}}</text>
+        </view>
+        <view class="sub">
+          <text wx:if="{{item.prefix}}" class="tag org">{{item.prefix}}</text>
+          <text>{{item.sub}}</text>
+        </view>
+      </view>
+      <text class="chevron">›</text>
+    </view>
+  </view>
+
+  <view class="state" wx:elif="{{loading}}">加载中…</view>
+  <view class="state" wx:elif="{{loadErr}}">
+    <view>{{loadErr}}</view>
+    <button class="btn ghost retry" bindtap="retry">重试</button>
+  </view>
+  <view class="state" wx:else>没有匹配的好友</view>
+</view>

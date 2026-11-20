@@ -1,0 +1,10 @@
+{
+  "name": "friends-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "friends.tuqingyu.xyz", "custom_domain": true }
+  ]
+}

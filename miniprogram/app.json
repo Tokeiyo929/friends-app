@@ -1,11 +1,22 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/detail/detail",
     "pages/resume/resume",
     "pages/blog/index",
+    "pages/detail/detail",
     "pages/blog/post"
   ],
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#333333",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "联系人" },
+      { "pagePath": "pages/resume/resume", "text": "履历" },
+      { "pagePath": "pages/blog/index", "text": "技术文档" }
+    ]
+  },
   "window": {
     "navigationBarBackgroundColor": "#f2f3f5",
     "navigationBarTextStyle": "black",

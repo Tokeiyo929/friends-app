@@ -13,9 +13,19 @@ const config = require('../../config'),
         if(config.highlight.length && hljs){
             result.highlight = (code,lang,callback)=>{
                 let lineLen = code.split(/\r|\n/ig).length,
-                    result = hljs.highlightAuto(code).value;
+                    // 优先用代码块声明的语言，未注册时回退自动检测
+                    result = lang && hljs.getLanguage(lang)
+                        ? hljs.highlight(lang, code).value
+                        : hljs.highlightAuto(code).value;
 
-                    result = result.replace(/\r|\n/g,'<br/>').replace(/ /g,'&nbsp;').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;');
+                    // 只替换标签外文本中的空格/Tab，不能动 <span class="hljs-xxx"> 标签内部，
+                    // 否则标签名被破坏（span&nbsp;class="..."），class 属性丢失导致无高亮
+                    result = result.replace(/\r|\n/g,'<br/>');
+                    result = result.split(/(<[^>]+>)/).map(part => {
+                        return part.charAt(0) === '<'
+                            ? part
+                            : part.replace(/ /g,'&nbsp;').replace(/\t/g,'&nbsp;&nbsp;&nbsp;&nbsp;');
+                    }).join('');
 
                 if(config.showLineNumber){
                     let lineStr = (()=>{

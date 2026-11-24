@@ -42,10 +42,21 @@
 <view class="form-mask" wx:if="{{form}}" bindtap="cancelForm">
   <view class="form-card" catchtap="noop">
     <view class="form-title">{{form.id ? '编辑' : '添加'}}{{form.kind === 'edu' ? '教育经历' : '工作经历'}}</view>
-    <input class="f-input" placeholder="开始时间，如 2021 或 2021-09"
-           value="{{form.start}}" data-field="start" bindinput="onField" />
-    <input class="f-input" placeholder="结束时间，留空 = 至今"
-           value="{{form.end}}" data-field="end" bindinput="onField" />
+    <view class="f-row">
+      <view class="f-label">开始</view>
+      <picker class="f-picker" mode="date" fields="month" value="{{form.start}}"
+              bindchange="onStartDate">
+        <view class="f-picker-val {{form.start ? '' : 'f-placeholder'}}">{{form.start ? startText : '选择年月'}}</view>
+      </picker>
+    </view>
+    <view class="f-row">
+      <view class="f-label">结束</view>
+      <picker class="f-picker" mode="date" fields="month" value="{{form.end}}"
+              bindchange="onEndDate">
+        <view class="f-picker-val {{form.end ? '' : 'f-placeholder'}}">{{form.end ? endText : '至今'}}</view>
+      </picker>
+      <text class="f-clear" wx:if="{{form.end}}" bindtap="clearEnd">清空</text>
+    </view>
     <input class="f-input" placeholder="{{form.kind === 'edu' ? '学校名称' : '公司名称'}}"
            value="{{form.title}}" data-field="title" bindinput="onField" />
     <input class="f-input" placeholder="{{form.kind === 'edu' ? '专业（选填）' : '职位（选填）'}}"

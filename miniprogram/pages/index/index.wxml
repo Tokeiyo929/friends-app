@@ -12,10 +12,6 @@
   <view class="hero">
     <view class="hero-row">
       <view class="hero-title">朋友 <text class="hero-count" wx:if="{{total}}">· {{total}}</text></view>
-      <view class="hero-actions">
-        <view class="blog-entry" bindtap="openBlog" hover-class="entry-hover">📗 技术文档</view>
-        <view class="resume-entry" bindtap="openResume" hover-class="entry-hover">📋 我的履历</view>
-      </view>
     </view>
     <view class="search-box">
       <text class="search-icon">🔍</text>

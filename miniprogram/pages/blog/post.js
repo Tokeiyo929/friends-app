@@ -29,7 +29,7 @@ Page({
       })
       .catch((e) => {
         if (e.unauthorized) {
-          this.setData({ loading: false, loadErr: "登录已过期，请回首页重新登录" });
+          this.setData({ loading: false, loadErr: "登录已过期，请回「联系人」页重新登录" });
           return;
         }
         this.setData({ loading: false, loadErr: e.message || "加载失败" });

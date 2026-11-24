@@ -118,14 +118,6 @@ Page({
     this.refresh();
   },
 
-  openBlog() {
-    wx.navigateTo({ url: "/pages/blog/index" });
-  },
-
-  openResume() {
-    wx.navigateTo({ url: "/pages/resume/resume" });
-  },
-
   openDetail(e) {
     const id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: "/pages/detail/detail?id=" + id });

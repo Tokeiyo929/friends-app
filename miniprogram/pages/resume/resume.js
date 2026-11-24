@@ -1,7 +1,7 @@
 // 我的履历：教育经历 + 工作经历时间线，登录后可编辑（存服务端 resume 表）
 // 日期遵循 JSON Resume 惯例：YYYY / YYYY-MM，结束留空 = 至今，倒序展示
 const api = require("../../utils/api");
-const { dateRangeText } = require("../../utils/format");
+const { dateRangeText, ymText } = require("../../utils/format");
 
 const KINDS = [
   { key: "edu", label: "教育经历" },
@@ -33,7 +33,7 @@ Page({
 
   load() {
     if (!this.data.loggedIn) {
-      this.setData({ loading: false, loadErr: "请先在首页输入密码登录" });
+      this.setData({ loading: false, loadErr: "请先在「联系人」页输入密码登录" });
       return;
     }
     this.setData({ loading: true, loadErr: "" });
@@ -56,7 +56,7 @@ Page({
       })
       .catch((e) => {
         if (e.unauthorized) {
-          this.setData({ loading: false, loggedIn: false, loadErr: "登录已过期，请回首页重新登录" });
+          this.setData({ loading: false, loggedIn: false, loadErr: "登录已过期，请回「联系人」页重新登录" });
           return;
         }
         this.setData({ loading: false, loadErr: e.message || "加载失败" });
@@ -75,6 +75,8 @@ Page({
     const kind = e.currentTarget.dataset.kind;
     this.setData({
       form: { id: 0, kind, start: "", end: "", title: "", subtitle: "", detail: "" },
+      startText: "",
+      endText: "",
       formErr: "",
     });
   },
@@ -93,6 +95,8 @@ Page({
         subtitle: row.subtitle || "",
         detail: row.detail || "",
       },
+      startText: ymText(row.start_date),
+      endText: ymText(row.end_date),
       formErr: "",
     });
   },
@@ -106,6 +110,18 @@ Page({
   onField(e) {
     const field = e.currentTarget.dataset.field;
     this.setData({ ["form." + field]: e.detail.value, formErr: "" });
+  },
+
+  onStartDate(e) {
+    this.setData({ "form.start": e.detail.value, startText: ymText(e.detail.value), formErr: "" });
+  },
+
+  onEndDate(e) {
+    this.setData({ "form.end": e.detail.value, endText: ymText(e.detail.value), formErr: "" });
+  },
+
+  clearEnd() {
+    this.setData({ "form.end": "", endText: "" });
   },
 
   saveForm() {
@@ -135,7 +151,7 @@ Page({
       })
       .catch((e) => {
         if (e.unauthorized) {
-          this.setData({ saving: false, loggedIn: false, form: null, loadErr: "登录已过期，请回首页重新登录" });
+          this.setData({ saving: false, loggedIn: false, form: null, loadErr: "登录已过期，请回「联系人」页重新登录" });
           return;
         }
         this.setData({ saving: false, formErr: e.message || "保存失败" });
@@ -158,7 +174,7 @@ Page({
           .then(() => this.load())
           .catch((err) => {
             if (err.unauthorized) {
-              this.setData({ loggedIn: false, loadErr: "登录已过期，请回首页重新登录" });
+              this.setData({ loggedIn: false, loadErr: "登录已过期，请回「联系人」页重新登录" });
               return;
             }
             wx.showToast({ title: err.message || "删除失败", icon: "none" });

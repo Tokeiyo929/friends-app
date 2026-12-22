@@ -1,132 +1,111 @@
 const api = require("../../utils/api");
-const { displayName, subLine, colorFor, initialOf } = require("../../utils/format");
+const { displayName, colorFor, initialOf } = require("../../utils/format");
+const { loadOnce, privateTab } = require("../../utils/load");
+
+const PAGE_SIZE = 40;
+
+function contact(c) {
+  const name = displayName(c);
+  const phone = c.phone || "";
+  const time = c.added_at ? Date.parse(c.added_at) : NaN;
+  return {
+    time: Number.isFinite(time) ? time : Infinity,
+    search: (name + " " + phone).toLowerCase(),
+    row: { id: c.id, name, phone, initial: initialOf(c), color: colorFor(c.id), avatar: c.avatar_url || "" },
+  };
+}
 
 Page({
   data: {
-    loggedIn: false,
-    pinInput: "",
-    loginErr: "",
-    loggingIn: false,
-    items: [],
-    total: 0,
-    keyword: "",
-    loading: false,
-    loadErr: "",
+    loggedIn: false, pinInput: "", loginErr: "", loggingIn: false,
+    items: [], total: 0, matched: 0, keyword: "", loading: false, loadErr: "",
   },
 
-  onLoad() {
-    this.setData({ loggedIn: !!api.getPin() });
+  ...privateTab,
+
+  clearPrivateData() {
+    this._contacts = this._matches = [];
+    this.setData({
+      loggedIn: false, keyword: "", pinInput: "", loginErr: "",
+      items: [], total: 0, matched: 0, loading: false, loadErr: "",
+    });
   },
 
-  onShow() {
-    if (this.data.loggedIn) this.refresh();
-  },
-
-  onPullDownRefresh() {
-    this.refresh();
-    wx.stopPullDownRefresh();
+  logout() {
+    api.logout();
   },
 
   onPinInput(e) {
     this.setData({ pinInput: e.detail.value, loginErr: "" });
   },
 
-  doLogin() {
-    const pin = (this.data.pinInput || "").trim();
-    if (!pin) {
-      this.setData({ loginErr: "请输入访问密码" });
-      return;
-    }
+  async doLogin() {
     if (this.data.loggingIn) return;
+    const pin = this.data.pinInput.trim();
+    if (!pin) return this.setData({ loginErr: "请输入访问密码" });
     this.setData({ loggingIn: true, loginErr: "" });
-    api
-      .login(pin)
-      .then(() => {
-        api.setPin(pin);
-        this.setData({ loggedIn: true, loggingIn: false, pinInput: "" });
-        this.refresh();
-      })
-      .catch((e) => {
-        this.setData({ loggingIn: false, loginErr: e.message || "密码错误" });
-      });
+    try {
+      await api.login(pin);
+      this.setData({ loggedIn: true, loggingIn: false, pinInput: "" });
+      return this.load();
+    } catch (err) {
+      this.setData({ loggingIn: false, loginErr: err.message });
+    }
   },
 
-  refresh() {
-    if (this._loading) return;
-    this._loading = true;
-    if (!this.data.items.length) this.setData({ loading: true, loadErr: "" });
-    api
-      .listFriends()
-      .then((res) => {
-        const friends = res.friends || [];
-        this._items = friends.map((c) => {
-          const ts = c.added_at ? new Date(c.added_at).getTime() : NaN;
-          return {
-            id: c.id,
-            name: displayName(c),
-            sub: subLine(c),
-            prefix: c.prefix || "",
-            initial: initialOf(c),
-            color: colorFor(c.id),
-            avatar: c.avatar_url || "",
-            addedTs: Number.isFinite(ts) ? ts : Number.MAX_SAFE_INTEGER,
-            haystack: [c.remark, c.nickname, c.wechat_id, c.wxid, c.phone]
-              .filter(Boolean)
-              .join(" ")
-              .toLowerCase(),
-          };
-        });
-        this.setData({ total: friends.length, loading: false, loadErr: "" });
-        this.applyFilter();
-      })
-      .catch((e) => {
-        if (e.unauthorized) {
-          this.setData({ loggedIn: false, pinInput: "", items: [], total: 0 });
-          return;
-        }
-        this.setData({ loading: false, loadErr: e.message });
-      })
-      .then(() => {
-        this._loading = false;
-      });
-  },
-
-  applyFilter() {
-    const q = (this.data.keyword || "").trim().toLowerCase();
-    let items = this._items || [];
-    if (q) items = items.filter((it) => it.haystack.indexOf(q) >= 0);
-    // 按认识时间从早到晚；没有时间的排最后，同时段按姓名
-    items = items.slice().sort((a, b) => {
-      const diff = a.addedTs - b.addedTs;
-      if (diff) return diff;
-      return a.name.localeCompare(b.name, "zh-Hans-CN");
+  load() {
+    if (!this.data.loggedIn) return;
+    return loadOnce(this, async () => {
+      this.setData({ loading: true, loadErr: "" });
+      try {
+        const { friends } = await api.listFriends();
+        this._contacts = friends.map(contact).sort((a, b) =>
+          a.time - b.time || a.row.name.localeCompare(b.row.name, "zh-Hans-CN"));
+        this._lastLoad = Date.now();
+        this.filter(this.data.keyword, { total: friends.length, loading: false });
+      } catch (err) {
+        if (!err.stale) this.setData({ loading: false, loadErr: err.message });
+      }
     });
-    this.setData({ items });
+  },
+
+  filter(keyword, extra = {}) {
+    const query = keyword.trim().toLowerCase();
+    const contacts = this._contacts || [];
+    this._matches = query ? contacts.filter((c) => c.search.includes(query)) : contacts;
+    const limit = keyword === this.data.keyword ? Math.max(PAGE_SIZE, this.data.items.length) : PAGE_SIZE;
+    const items = this._matches.slice(0, limit).map((c) => c.row);
+    this.setData({ ...extra, keyword, items, matched: this._matches.length });
+  },
+
+  onReachBottom() {
+    const offset = this.data.items.length;
+    if (offset >= this.data.matched) return;
+    const patch = {};
+    this._matches.slice(offset, offset + PAGE_SIZE).forEach(({ row }, i) => {
+      patch["items[" + (offset + i) + "]"] = row;
+    });
+    this.setData(patch);
   },
 
   onSearch(e) {
-    this.setData({ keyword: e.detail.value });
-    this.applyFilter();
+    if (e.detail.value === this.data.keyword) return;
+    this.filter(e.detail.value);
   },
 
   clearSearch() {
-    this.setData({ keyword: "" });
-    this.applyFilter();
-  },
-
-  retry() {
-    this.refresh();
+    this.filter("");
   },
 
   openDetail(e) {
-    const id = e.currentTarget.dataset.id;
-    wx.navigateTo({ url: "/pages/detail/detail?id=" + id });
+    wx.navigateTo({ url: "/pages/detail/detail?id=" + e.currentTarget.dataset.id });
   },
 
   onAvatarError(e) {
-    const index = e.currentTarget.dataset.index;
-    if (index === undefined) return;
-    const key = "items[" + index + "].avatar";
-    this.setData({ [key]: "" });
+    const { index, id } = e.currentTarget.dataset;
+    const match = this._matches && this._matches[index];
+    if (!match || match.row.id !== id) return;
+    match.row.avatar = "";
+    this.setData({ ["items[" + index + "].avatar"]: "" });
   },
 });

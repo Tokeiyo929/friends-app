@@ -1,42 +1,38 @@
-// 技术文档详情：拉 markdown，用 towxml 渲染（支持代码高亮/表格）
 const api = require("../../utils/api");
 const towxml = require("../../towxml/index.js");
+const { loadOnce } = require("../../utils/load");
 
 Page({
-  data: {
-    loading: true,
-    loadErr: "",
-    article: null,
-  },
+  data: { loading: true, loadErr: "", article: null },
 
   onLoad(query) {
     this.id = Number(query.id);
-    wx.setNavigationBarTitle({ title: "文章" });
-    this.load();
+    if (query.title) {
+      try {
+        wx.setNavigationBarTitle({ title: decodeURIComponent(query.title) });
+      } catch {
+        wx.setNavigationBarTitle({ title: "文章" });
+      }
+    }
+    return this.load();
   },
 
   load() {
-    if (!this.id) {
-      this.setData({ loading: false, loadErr: "缺少文章 id" });
-      return;
+    if (!Number.isSafeInteger(this.id) || this.id < 1) {
+      return this.setData({ loading: false, loadErr: "无效的文章编号" });
     }
-    this.setData({ loading: true, loadErr: "" });
-    api
-      .getPost(this.id)
-      .then((res) => {
-        const article = towxml(res.markdown || "", "markdown", { theme: "light" });
+    return loadOnce(this, async () => {
+      this.setData({ loading: true, loadErr: "" });
+      try {
+        const { markdown } = await api.getPost(this.id);
+        const article = towxml(markdown, "markdown", {
+          base: "https://tokeiyo929.github.io/blog/",
+          eventData: false,
+        });
         this.setData({ loading: false, article });
-      })
-      .catch((e) => {
-        if (e.unauthorized) {
-          this.setData({ loading: false, loadErr: "登录已过期，请回「联系人」页重新登录" });
-          return;
-        }
-        this.setData({ loading: false, loadErr: e.message || "加载失败" });
-      });
-  },
-
-  retry() {
-    this.load();
+      } catch (err) {
+        this.setData({ loading: false, loadErr: err.message });
+      }
+    });
   },
 });

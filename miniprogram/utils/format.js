@@ -1,19 +1,15 @@
-// 列表/详情共用的显示逻辑（与网页版一致）
+// 列表/详情共用的显示逻辑
 const COLORS = ["#5aac44", "#f5a623", "#4a90d9", "#e5437a", "#9b59b6", "#00b8a9", "#f0662d", "#5c7cfa"];
 
 function displayName(c) {
-  return c.remark || c.nickname || c.wechat_id || c.wxid || "(未命名)";
+  return String(c.name || "").trim() || "(未命名)";
 }
 
-// 昵称不展示：副行只放微信号 / 手机号
-function subLine(c) {
-  let s = c.wechat_id || c.wxid || "";
-  if (c.phone) s = (s ? s + " · " : "") + c.phone;
-  return s || "";
-}
-
-function colorFor(id) {
-  return COLORS[(id * 7) % COLORS.length];
+function colorFor(key) {
+  let h = 0;
+  const s = String(key || "");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return COLORS[h % COLORS.length];
 }
 
 function initialOf(c) {
@@ -30,10 +26,11 @@ function dateText(iso) {
 
 // 履历日期（JSON Resume 风格 YYYY / YYYY-MM / YYYY-MM-DD）转中文短格式
 function ymText(value) {
-  const m = /^([1-2][0-9]{3})(?:-([0-1][0-9]))?/.exec(String(value || "").trim());
+  const m = /^([12]\d{3})(?:-(0[1-9]|1[0-2])(?:-(\d{2}))?)?$/.exec(String(value || "").trim());
   if (!m) return String(value || "");
   const month = m[2] ? `${parseInt(m[2], 10)}月` : "";
-  return m[1] + "年" + month;
+  const day = m[3] ? Number(m[3]) + "日" : "";
+  return m[1] + "年" + month + day;
 }
 
 // 履历时间段：end 留空 = 至今
@@ -43,10 +40,7 @@ function dateRangeText(start, end) {
   return end ? `${s} – ${ymText(end)}` : `${s} – 至今`;
 }
 
-// 微信地区字段是英文，详情页转成中文；不显示国家（省/市都为空时才回退到国家）
-const COUNTRY_ZH = {
-  CN: "中国", AE: "阿联酋", AU: "澳大利亚", BE: "比利时", BW: "博茨瓦纳", NO: "挪威",
-};
+// 微信地区字段是英文，详情页转成中文
 const PROVINCE_ZH = {
   Fujian: "福建", Guangdong: "广东", Jiangxi: "江西", Shandong: "山东", Shanghai: "上海",
   Zhejiang: "浙江", Jiangsu: "江苏", Beijing: "北京", Tianjin: "天津", Chongqing: "重庆",
@@ -69,16 +63,14 @@ const CITY_ZH = {
 
 function zh(value, map) {
   const s = String(value || "").trim();
-  return (map[s] || s).trim();
+  return typeof map[s] === "string" ? map[s] : s;
 }
 
 function regionText(c) {
   if (!c) return "";
   const parts = [zh(c.province, PROVINCE_ZH), zh(c.city, CITY_ZH)].filter(Boolean);
   // 省和市同名时只显示一次（如 上海 / 上海）
-  const unique = parts.filter((v, i) => parts.indexOf(v) === i);
-  if (unique.length) return unique.join(" · ");
-  return zh(c.country, COUNTRY_ZH);
+  return parts.filter((v, i) => parts.indexOf(v) === i).join(" · ");
 }
 
-module.exports = { COLORS, displayName, subLine, colorFor, initialOf, dateText, regionText, ymText, dateRangeText };
+module.exports = { displayName, colorFor, initialOf, dateText, regionText, ymText, dateRangeText };

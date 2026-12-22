@@ -29,7 +29,7 @@ const parse2 = require('./parse2/index'),
     initObj = (obj,option)=>{
         const result = {
                 theme:option.theme || 'light',
-                _e:{}
+                ...(option.eventData === false ? {} : { _e:{} })
             },
             events = global._events = {},
             base = option.base;
@@ -48,24 +48,25 @@ const parse2 = require('./parse2/index'),
         let eachFn;
         (eachFn = (arr,obj,_e) => {
             obj.child = obj.child || [];
-            _e.child = _e.child || [];
+            if (_e) _e.child = _e.child || [];
 
             arr.forEach(item => {
                 if(item.type === 'comment'){
                     return;
                 };
                 let o = {},
-                    e = {};
-                o.type = e.type = item.type;
-                o._e = e;
+                    e = _e && {type:item.type};
+                o.type = item.type;
+                if (e) o._e = e;
                 if(item.type === 'text'){
-                    o.text = e.text = item.data;
+                    o.text = item.data;
+                    if (e) e.text = item.data;
                 }else{
                     o.tag = getWxmlTag(item.name);      // 转换之后的标签
                     // o.tag = o.tag === 'text' ? 'view' : o.tag;
-                    e.tag = item.name;                  // 原始
+                    if (e) e.tag = item.name;                  // 原始
                     o.attr = item.attribs;
-                    e.attr = JSON.parse(JSON.stringify(item.attribs));
+                    if (e) e.attr = { ...item.attribs };
 
                     o.attr.class = o.attr.class ? `h2w__${item.name} ${o.attr.class}` : `h2w__${item.name}`;
 
@@ -86,7 +87,7 @@ const parse2 = require('./parse2/index'),
                         eachFn(item.children,o,e);
                     };
                 };
-                _e.child.push(e);
+                if (_e) _e.child.push(e);
                 obj.child.push(o);
             });
         })(obj,result,result._e);

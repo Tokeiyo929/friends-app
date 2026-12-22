@@ -51,7 +51,7 @@
   background: #fff;
   border-radius: 24rpx;
   text-align: center;
-  color: #c9ccd2;
+  color: #6b7280;
   font-size: 26rpx;
 }
 
@@ -100,6 +100,9 @@
   color: #8a8f99;
   font-size: 24rpx;
 }
+.tl-title, .tl-sub {
+  word-break: break-all;
+}
 .tl-title {
   margin-top: 4rpx;
   font-size: 30rpx;
@@ -127,11 +130,6 @@
   color: #ff3b30;
 }
 
-.retry {
-  width: 240rpx;
-  margin: 28rpx auto 0;
-}
-
 /* ---------- 表单 ---------- */
 .form-mask {
   position: fixed;
@@ -143,6 +141,9 @@
   padding: 40rpx;
 }
 .form-card {
+  max-height: 88vh;
+  box-sizing: border-box;
+  overflow-y: auto;
   width: 100%;
   background: #fff;
   border-radius: 24rpx;
@@ -153,22 +154,19 @@
   font-weight: 600;
   margin-bottom: 22rpx;
 }
-.f-input {
-  height: 88rpx;
+.f-input, .f-row, .f-textarea {
   padding: 0 22rpx;
   background: #f2f3f5;
   border-radius: 16rpx;
   font-size: 28rpx;
+}
+.f-input, .f-row {
+  height: 88rpx;
   margin-bottom: 18rpx;
 }
 .f-row {
   display: flex;
   align-items: center;
-  height: 88rpx;
-  padding: 0 22rpx;
-  background: #f2f3f5;
-  border-radius: 16rpx;
-  margin-bottom: 18rpx;
 }
 .f-label {
   font-size: 28rpx;
@@ -192,11 +190,8 @@
 }
 .f-textarea {
   width: 100%;
-  min-height: 110rpx;
+  height: 160rpx;
   padding: 20rpx 22rpx;
-  background: #f2f3f5;
-  border-radius: 16rpx;
-  font-size: 28rpx;
   box-sizing: border-box;
 }
 .form-err {
@@ -209,6 +204,6 @@
   gap: 18rpx;
   margin-top: 26rpx;
 }
-.form-actions .btn {
+.form-btn {
   flex: 1;
 }

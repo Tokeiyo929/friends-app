@@ -2,10 +2,8 @@
   margin: 20rpx 24rpx 40rpx;
 }
 .card {
-  background: #fff;
-  border-radius: 24rpx;
+  margin: 0 0 20rpx;
   padding: 28rpx 28rpx 24rpx;
-  margin-bottom: 20rpx;
 }
 .card-hover {
   background: #f7f8fa;
@@ -40,10 +38,6 @@
   font-size: 20rpx;
 }
 .date {
-  color: #c9ccd2;
+  color: #6b7280;
   font-size: 22rpx;
-}
-.retry {
-  width: 240rpx;
-  margin: 28rpx auto 0;
 }

@@ -1,0 +1,107 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { handle } from "../src/worker.js";
+
+const db = new PGlite();
+const env = { CONTACTS_PIN: "test", DATABASE_URL: "in-memory" };
+const sql = { query: async (query, params) => (await db.query(query, params)).rows };
+
+before(async () => {
+  await db.exec(`
+    CREATE TABLE people (id int PRIMARY KEY, name text CHECK (name <> 'invalid'),
+      phone text, province text, city text, description text, avatar_url text, notes text, added_at timestamptz);
+    CREATE TABLE friends (id int PRIMARY KEY REFERENCES people, resume text);
+    INSERT INTO people (id, name, notes) VALUES (1, 'A', 'note'), (2, 'B', null), (3, null, null);
+    INSERT INTO friends VALUES (1, 'first'), (3, null);
+    CREATE TABLE resume (id serial PRIMARY KEY, kind text NOT NULL, start_date text NOT NULL,
+      end_date text, title text NOT NULL, subtitle text NOT NULL, detail text NOT NULL);
+  `);
+});
+after(() => db.close());
+
+async function call(path, method = "GET", body, pin = "test", config = env) {
+  const req = new Request("https://local" + path, {
+    method, headers: { "X-Pin": pin }, body: JSON.stringify(body),
+  });
+  const res = await handle(req, config, () => sql);
+  return { status: res.status, ...await res.json() };
+}
+
+test("登录校验、无效请求和私有接口鉴权", async () => {
+  assert.equal((await call("/api/login", "POST", null)).status, 401);
+  assert.equal((await call("/api/login", "POST", { pin: "test" })).ok, true);
+  assert.equal((await call("/api/friends", "GET", undefined, "bad")).status, 401);
+  assert.equal((await call("/api/resume", "POST", null)).status, 400);
+  assert.equal((await call("/api/friends/0")).status, 400);
+});
+
+test("联系人列表精简，详情保留备注，修改仅限好友", async () => {
+  const { friends } = await call("/api/friends");
+  assert.equal(friends.length, 2);
+  assert.deepEqual(Object.keys(friends[0]).sort(), ["added_at", "avatar_url", "id", "name", "phone"]);
+  assert.equal((await call("/api/friends/1")).friend.notes, "note");
+  assert.equal((await call("/api/friends/2", "PATCH", { name: "X" })).status, 404);
+  assert.equal((await call("/api/friends/2", "PATCH", { resume: "X" })).status, 404);
+  assert.equal((await call("/api/friends/1", "PATCH", { name: "O'Brien" })).status, 200);
+  assert.equal((await call("/api/friends/1", "PATCH", { phone: "100", resume: "new" })).ok, true);
+  const { friend } = await call("/api/friends/1");
+  assert.equal(friend.name, "O'Brien");
+  assert.equal(friend.phone, "100");
+  assert.equal(friend.resume, "new");
+});
+
+test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const result = await call("/api/friends/1", "PATCH", { name: "invalid", resume: "lost" });
+  assert.equal(result.status, 500);
+  assert.equal(log.mock.calls[0].arguments.at(-1), "23514");
+  assert.doesNotMatch(result.error, /people|invalid/);
+  assert.notEqual((await call("/api/friends/1")).friend.resume, "lost");
+});
+
+test("删除好友关系不会删除共享人物，也不会误删非好友", async () => {
+  assert.equal((await call("/api/friends/2", "DELETE")).status, 404);
+  assert.equal((await call("/api/friends/3", "DELETE")).status, 200);
+  assert.equal((await call("/api/friends/3", "DELETE")).status, 404);
+  assert.deepEqual(await sql.query("SELECT id, name FROM people WHERE id IN (2,3) ORDER BY id"),
+    [{ id: 2, name: "B" }, { id: 3, name: null }]);
+});
+
+test("履历拒绝非法日期、倒序、空白名称和未知类型", async () => {
+  for (const bad of [
+    { start_date: "2023-02-29" }, { end_date: "2025-13" }, { end_date: "2024-00-00" },
+    { end_date: "2024-01" }, { title: "  " }, { kind: "other" },
+  ]) {
+    const result = await call("/api/resume", "POST", { start_date: "2024-02", title: "A", ...bad });
+    assert.equal(result.status, 400, JSON.stringify(bad));
+  }
+});
+
+test("履历增改删、兼容部分更新和混合精度日期", async () => {
+  const body = { kind: "work", start_date: "2024-02-29", end_date: "2024", title: " A " };
+  const { entry } = await call("/api/resume", "POST", body);
+  assert.equal(entry.title, "A");
+  const path = "/api/resume/" + entry.id;
+  assert.equal((await call(path, "PATCH", { title: " " })).status, 400);
+  assert.equal((await call(path, "PATCH", { start_date: "2025" })).status, 400);
+  assert.equal((await call(path, "PATCH", { end_date: "2024-01" })).status, 400);
+  assert.equal((await call(path, "PATCH", { end_date: "2024-02" })).entry.title, "A");
+  const result = await call(path, "PUT", { ...body, title: "B", end_date: "" });
+  assert.equal(result.entry.end_date, null);
+  assert.equal((await call("/api/resume")).resume[0].title, "B");
+  assert.equal((await call(path, "DELETE")).ok, true);
+  assert.equal((await call(path, "DELETE")).status, 404);
+});
+
+test("公开博客不依赖私有配置，坏目录不缓存，正文去头并缓存", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ posts: [{ id: 1, title: "A" }] }));
+  fetch.mock.mockImplementationOnce(async () => new Response("bad"));
+  const get = (path) => call("/blog/api/" + path, "GET", undefined, "", {});
+  assert.equal((await get("posts")).status, 502);
+  assert.equal((await get("posts")).posts[0].title, "A");
+  fetch.mock.mockImplementation(async () => new Response("---\r\ntitle: A\r\n---\r\nHello"));
+  assert.equal((await get("post/1")).markdown, "Hello");
+  assert.equal((await get("post/1")).markdown, "Hello");
+  assert.equal(fetch.mock.callCount(), 3);
+});

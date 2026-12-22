@@ -34,16 +34,3 @@
   text-align: center;
   word-break: break-all;
 }
-.prefix-badge {
-  margin-top: 12rpx;
-  padding: 6rpx 18rpx;
-  border-radius: 10rpx;
-  background: #eef1f5;
-  color: #6b7280;
-  font-size: 24rpx;
-}
-
-.retry {
-  width: 240rpx;
-  margin: 28rpx auto 0;
-}

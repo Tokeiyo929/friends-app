@@ -54,7 +54,7 @@ async function main() {
 
   const ci = loadMiniprogramCi();
   const version = args.version || "1.0." + Date.now();
-  const robot = Number(args.robot || "1");
+  const robot = Number(args.robot || "2");
   if (!Number.isInteger(robot) || robot < 1 || robot > 30) throw new Error("robot must be 1-30");
   const desc = args.desc || "friends-app " + gitCommit();
 

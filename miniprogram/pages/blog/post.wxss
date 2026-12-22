@@ -4,7 +4,3 @@
   min-height: 100vh;
   box-sizing: border-box;
 }
-.retry {
-  width: 240rpx;
-  margin: 28rpx auto 0;
-}

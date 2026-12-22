@@ -1,67 +1,59 @@
 const api = require("../../utils/api");
 const { displayName, colorFor, initialOf, dateText, regionText } = require("../../utils/format");
+const { loadOnce } = require("../../utils/load");
 
 Page({
   data: {
-    c: null,
-    name: "",
-    initial: "",
-    color: "#4a90d9",
-    region: "",
-    addedText: "",
-    prefix: "",
-    loading: true,
-    error: "",
+    c: null, name: "", initial: "", color: "", region: "", addedText: "", loading: true, error: "",
   },
 
   onLoad(query) {
     this.id = Number(query.id);
-    this.load();
+    if (!api.getPin()) return this.goLogin();
+    this._unsubscribe = api.onLogout(() => this.goLogin());
+    return this.load();
+  },
+
+  onUnload() {
+    if (this._unsubscribe) this._unsubscribe();
+  },
+
+  goLogin() {
+    wx.switchTab({ url: "/pages/index/index" });
   },
 
   load() {
-    this.setData({ loading: true, error: "" });
-    api
-      .getFriend(this.id)
-      .then((res) => this.apply(res.friend))
-      .catch((e) => {
-        if (e.unauthorized) {
-          wx.navigateBack();
-          return;
-        }
-        this.setData({ loading: false, error: e.message });
-      });
-  },
-
-  apply(c) {
-    this.setData({
-      c,
-      name: displayName(c),
-      initial: initialOf(c),
-      color: colorFor(c.id),
-      region: regionText(c),
-      addedText: dateText(c.added_at),
-      prefix: c.prefix || "",
-      loading: false,
-      error: "",
+    if (!Number.isSafeInteger(this.id) || this.id < 1) {
+      return this.setData({ loading: false, error: "无效的好友编号" });
+    }
+    return loadOnce(this, async () => {
+      this.setData({ loading: true, error: "" });
+      try {
+        const { friend: c } = await api.getFriend(this.id);
+        this.setData({
+          c, name: displayName(c), initial: initialOf(c), color: colorFor(c.id),
+          region: regionText(c), addedText: dateText(c.added_at), loading: false,
+        });
+      } catch (err) {
+        if (!err.stale) this.setData({ loading: false, error: err.message });
+      }
     });
   },
 
-  /* ---------- 详情字段 ---------- */
   onAvatarError() {
     this.setData({ "c.avatar_url": "" });
   },
 
-  copyField(e) {
-    const field = e.currentTarget.dataset.field;
-    let value = this.data.c ? this.data.c[field] : "";
-    if (value == null) value = "";
-    wx.setClipboardData({ data: String(value) });
+  copyPhone() {
+    wx.setClipboardData({ data: String(this.data.c.phone) });
   },
 
   callPhone() {
-    const phone = this.data.c && this.data.c.phone;
-    if (!phone) return;
-    wx.makePhoneCall({ phoneNumber: phone, fail: () => {} });
+    wx.makePhoneCall({
+      phoneNumber: String(this.data.c.phone),
+      fail: (err) => {
+        if (!/cancel/i.test(err.errMsg)) wx.showToast({ title: "拨号失败，请复制号码", icon: "none" });
+      },
+    });
   },
 });

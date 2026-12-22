@@ -7,7 +7,6 @@
       <text class="avatar-big-text">{{initial}}</text>
     </view>
     <view class="profile-name">{{name}}</view>
-    <view class="prefix-badge" wx:if="{{prefix}}">{{prefix}}</view>
   </view>
 
   <!-- 手机号 -->
@@ -15,21 +14,15 @@
     <view class="frow">
       <text class="flabel">手机号</text>
       <text class="fval">{{c.phone}}</text>
-      <text class="mini" data-field="phone" bindtap="copyField">复制</text>
     </view>
     <view class="actions">
       <button class="btn" bindtap="callPhone">📞 打电话</button>
-      <button class="btn ghost" data-field="phone" bindtap="copyField">复制号码</button>
+      <button class="btn ghost" bindtap="copyPhone">复制号码</button>
     </view>
   </view>
 
   <!-- 基本资料 -->
-  <view class="card" wx:if="{{c.wechat_id || region || c.description || addedText}}">
-    <view class="frow" wx:if="{{c.wechat_id}}">
-      <text class="flabel">微信号</text>
-      <text class="fval">{{c.wechat_id}}</text>
-      <text class="mini" data-field="wechat_id" bindtap="copyField">复制</text>
-    </view>
+  <view class="card" wx:if="{{region || c.description || c.notes || c.resume || addedText}}">
     <view class="frow" wx:if="{{region}}">
       <text class="flabel">地区</text>
       <text class="fval">{{region}}</text>
@@ -41,6 +34,14 @@
     <view class="frow" wx:if="{{c.description}}">
       <text class="flabel">描述</text>
       <text class="fval">{{c.description}}</text>
+    </view>
+    <view class="frow" wx:if="{{c.notes}}">
+      <text class="flabel">备注</text>
+      <text class="fval">{{c.notes}}</text>
+    </view>
+    <view class="frow" wx:if="{{c.resume}}">
+      <text class="flabel">履历</text>
+      <text class="fval">{{c.resume}}</text>
     </view>
   </view>
 </block>

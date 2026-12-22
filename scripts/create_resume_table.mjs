@@ -3,24 +3,9 @@
 // 用法：node scripts/create_resume_table.mjs [--apply]（不带 --apply 只预览）
 // 兼容旧结构：若存在 period/sort_order 旧列则原地迁移，不丢数据
 import { neon } from "@neondatabase/serverless";
-import { readFileSync } from "node:fs";
-
 const APPLY = process.argv.includes("--apply");
-const envText = readFileSync("D:/GitHub/MyFood/.env", "utf-8");
-const DATABASE_URL = envText.match(/^DATABASE_URL=(.*)$/m)[1].trim().replace(/^["']|["']$/g, "");
-
-async function run(fn) {
-  let lastErr;
-  for (let i = 0; i < 4; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      lastErr = e;
-      await new Promise((r) => setTimeout(r, 800 * (i + 1)));
-    }
-  }
-  throw lastErr;
-}
+const { DATABASE_URL } = process.env;
+if (!DATABASE_URL) throw new Error("请设置 DATABASE_URL");
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS resume (
@@ -34,7 +19,7 @@ CREATE TABLE IF NOT EXISTS resume (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
 
-// Neon 驱动一次只能执行一条语句，迁移拆分逐条跑
+// 在同一个事务内完成旧表迁移。
 const MIGRATE = [
   `ALTER TABLE resume ADD COLUMN IF NOT EXISTS start_date TEXT`,
   `ALTER TABLE resume ADD COLUMN IF NOT EXISTS end_date TEXT`,
@@ -45,29 +30,21 @@ const MIGRATE = [
 ];
 
 const sql = neon(DATABASE_URL);
-const cols = await run(() => sql.query(
-  `SELECT column_name FROM information_schema.columns WHERE table_name = 'resume'`));
+const cols = await sql.query(
+  `SELECT column_name FROM information_schema.columns
+   WHERE table_schema = current_schema() AND table_name = 'resume'`);
 const isLegacy = cols.length > 0 && cols.some((c) => c.column_name === "period");
 
 if (isLegacy) {
   console.log(`-- 检测到旧结构（period/sort_order），原地迁移 (apply=${APPLY}) --\n${MIGRATE.join(";\n")}`);
   if (APPLY) {
-    for (const stmt of MIGRATE) {
-      await run(() => sql.query(stmt));
-    }
+    await sql.transaction(MIGRATE.map((stmt) => sql.query(stmt)));
     console.log("迁移完成");
   }
 } else {
   console.log(`-- ${cols.length ? "结构已是新版" : "表不存在，新建"} (apply=${APPLY}) --${DDL}`);
   if (APPLY && !cols.length) {
-    await run(() => sql.query(DDL));
+    await sql.query(DDL);
     console.log("resume 表已就绪");
   }
-}
-
-if (APPLY) {
-  const cnt = await run(() => sql.query(`SELECT COUNT(*)::int AS n FROM resume`));
-  const sample = await run(() => sql.query(
-    `SELECT id, kind, start_date, end_date, title FROM resume ORDER BY id`));
-  console.log(`resume 共 ${cnt[0].n} 条:`, JSON.stringify(sample));
 }

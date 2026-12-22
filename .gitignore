@@ -3,3 +3,6 @@ node_modules/
 ci/profiles/*.key
 wrangler-*.log
 .wrangler/
+
+.env
+miniprogram/project.private.config.json

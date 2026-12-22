@@ -1,112 +1,69 @@
-// 接口封装 —— friends-app 后端契约
 const BASE = "https://friends.tuqingyu.xyz";
 const PIN_KEY = "friends_pin";
+const listeners = new Set();
+let generation = 0;
 
 function getPin() {
   return wx.getStorageSync(PIN_KEY) || "";
 }
 
-function setPin(pin) {
-  wx.setStorageSync(PIN_KEY, pin);
-}
-
-function clearPin() {
+function logout() {
   wx.removeStorageSync(PIN_KEY);
+  generation++;
+  listeners.forEach((reset) => reset());
 }
 
-function request(method, path, body) {
+function onLogout(reset) {
+  listeners.add(reset);
+  return () => listeners.delete(reset);
+}
+
+function request(method, path, data) {
+  const privateRoute = path.startsWith("/api/") && path !== "/api/login";
+  const session = generation;
+  const header = data ? { "Content-Type": "application/json" } : {};
+  if (privateRoute) header["X-Pin"] = getPin();
   return new Promise((resolve, reject) => {
-    const header = { "X-Pin": getPin() };
-    if (body) header["Content-Type"] = "application/json";
+    function stale() {
+      if (!privateRoute || session === generation) return false;
+      reject(Object.assign(new Error("会话已变更"), { stale: true }));
+      return true;
+    }
     wx.request({
-      url: BASE + path,
-      method,
-      data: body,
-      timeout: 20000,
-      header,
+      url: BASE + path, method, data, header, timeout: 20000,
       success(res) {
-        if (res.statusCode === 401) {
-          clearPin();
-          const err = new Error("未登录");
-          err.unauthorized = true;
-          reject(err);
-          return;
-        }
-        if (res.statusCode >= 200 && res.statusCode < 300) {
+        if (stale()) return;
+        if (res.statusCode === 401 && privateRoute) {
+          logout();
+          reject(Object.assign(new Error("请重新登录"), { stale: true }));
+        } else if (res.statusCode >= 200 && res.statusCode < 300 && res.data && typeof res.data === "object") {
           resolve(res.data);
-          return;
+        } else {
+          reject(new Error((res.data && res.data.error) || "请求失败，请稍后重试"));
         }
-        reject(new Error((res.data && res.data.error) || "请求失败：" + res.statusCode));
       },
       fail() {
-        reject(new Error("网络异常，检查网络后重试"));
+        if (!stale()) reject(new Error("网络异常，检查网络后重试"));
       },
     });
   });
 }
 
-function login(pin) {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      url: BASE + "/api/login",
-      method: "POST",
-      data: { pin },
-      timeout: 20000,
-      header: { "Content-Type": "application/json" },
-      success(res) {
-        if (res.statusCode === 200 && res.data && res.data.ok) resolve(res.data);
-        else reject(new Error((res.data && res.data.error) || "密码错误"));
-      },
-      fail() {
-        reject(new Error("网络异常，检查网络后重试"));
-      },
-    });
-  });
-}
-
-function listFriends() {
-  return request("GET", "/api/friends");
-}
-
-function getFriend(id) {
-  return request("GET", `/api/friends/${id}`);
-}
-
-function getResume() {
-  return request("GET", "/api/resume");
-}
-
-function createResume(entry) {
-  return request("POST", "/api/resume", entry);
-}
-
-function updateResume(id, entry) {
-  return request("PATCH", `/api/resume/${id}`, entry);
-}
-
-function deleteResume(id) {
-  return request("DELETE", `/api/resume/${id}`);
-}
-
-function listPosts() {
-  return request("GET", "/blog/api/posts");
-}
-
-function getPost(id) {
-  return request("GET", `/blog/api/post/${id}`);
+async function login(pin) {
+  const result = await request("POST", "/api/login", { pin });
+  if (!result.ok) throw new Error("登录失败");
+  wx.setStorageSync(PIN_KEY, pin);
+  generation++;
 }
 
 module.exports = {
-  getPin,
-  setPin,
-  clearPin,
-  login,
-  listFriends,
-  getFriend,
-  getResume,
-  createResume,
-  updateResume,
-  deleteResume,
-  listPosts,
-  getPost,
+  getPin, login, logout, onLogout,
+  listFriends: () => request("GET", "/api/friends"),
+  getFriend: (id) => request("GET", "/api/friends/" + id),
+  getResume: () => request("GET", "/api/resume"),
+  createResume: (entry) => request("POST", "/api/resume", entry),
+  updateResume: (id, entry) => request("PUT", "/api/resume/" + id, entry),
+  deleteResume: (id) => request("DELETE", "/api/resume/" + id),
+  listPosts: () => request("GET", "/blog/api/posts"),
+  getPost: (id) => request("GET", "/blog/api/post/" + id),
 };

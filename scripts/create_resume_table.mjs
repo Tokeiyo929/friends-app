@@ -1,4 +1,4 @@
-// 个人履历表 resume（教育/工作时间线，小程序内编辑）
+// 个人履历表 resume（教育/工作时间线，iOS 端编辑）
 // 字段遵循 JSON Resume 惯例：start_date/end_date 支持 YYYY / YYYY-MM / YYYY-MM-DD，end 留空=至今
 // 用法：node scripts/create_resume_table.mjs [--apply]（不带 --apply 只预览）
 // 兼容旧结构：若存在 period/sort_order 旧列则原地迁移，不丢数据

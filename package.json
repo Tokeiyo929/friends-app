@@ -2,11 +2,10 @@
   "name": "friends-app",
   "version": "1.0.0",
   "private": true,
-  "description": "微信好友展示应用（friends 表，与 contacts-app 共用 Neon 数据库）",
+  "description": "朋友 iOS 应用的 Worker API（friends 表，与 contacts-app 共用 Neon 数据库）",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "upload:mp": "node ci/upload-miniprogram.mjs --private-key-path ci/profiles/private.wxd40973d90aa34b31.key --robot 2",
     "test": "node --test"
   },
   "type": "module",

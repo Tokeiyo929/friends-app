@@ -1,4 +1,4 @@
-import dates from "../miniprogram/utils/dates.js";
+import { dateError } from "./dates.js";
 import { error, json, notFound, readBody } from "./http.js";
 
 const columns = ["kind", "start_date", "end_date", "title", "subtitle", "detail"];
@@ -47,7 +47,7 @@ export async function resume(sql, request, id) {
       if (start === undefined) start = current.start_date;
       else end = current.end_date;
     }
-    const message = dates.dateError(start, end);
+    const message = dateError(start, end);
     if (message) return error(message);
   }
 

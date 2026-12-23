@@ -1,0 +1,115 @@
+#if DEBUG
+import Foundation
+
+@MainActor
+enum Automation {
+    static let smoke = CommandLine.arguments.contains("-autoSmoke")
+    static let enabled = smoke || CommandLine.arguments.contains("-autoTest")
+    static var visible: Set<String> = []
+    static let root = FileManager.default.temporaryDirectory.appendingPathComponent("autotest")
+
+    static func run(_ api: API, _ route: Routes) async {
+        guard enabled else { return }
+        do {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            if smoke { try await tour(api, route) }
+            else { try await regression(API(testSession: FixtureProtocol.session())) }
+            finish("PASS")
+        } catch {
+            finish("FAIL \(error)")
+        }
+    }
+
+    private static func finish(_ result: String) -> Never {
+        try? result.write(to: root.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+        try? "done".write(to: root.appendingPathComponent("done.txt"), atomically: true, encoding: .utf8)
+        exit(result == "PASS" ? 0 : 1)
+    }
+
+    private static func wait(_ name: String, until condition: () -> Bool) async throws {
+        for _ in 0..<300 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw ServiceError(error: "Timeout: \(name), visible: \(visible)")
+    }
+
+    private static func capture(_ name: String) async throws {
+        try await wait(name) { visible.contains(name) }
+        try await Task.sleep(for: .milliseconds(850))
+        try name.write(to: root.appendingPathComponent("now-\(name)"), atomically: true, encoding: .utf8)
+        try await wait("ack-\(name)") {
+            FileManager.default.fileExists(atPath: root.appendingPathComponent("ack-\(name)").path)
+        }
+    }
+
+    private static func tour(_ api: API, _ route: Routes) async throws {
+        try await capture("login")
+        route.tab = .resume
+        try await capture("locked")
+        route.tab = .friends
+        try await api.login("fixture")
+        try await capture("contacts")
+        route.contacts = [1]
+        try await capture("detail")
+        route.tab = .resume
+        try await capture("resume")
+        route.editor = try await api.resume().first
+        try await capture("edit")
+        route.editor = nil
+        try await Task.sleep(for: .seconds(1))
+        route.editor = Entry(id: 0, kind: .work)
+        try await capture("add")
+        route.editor = nil
+        try await Task.sleep(for: .seconds(1))
+        route.tab = .blog
+        try await capture("posts")
+        route.articles = Array(try await api.posts().prefix(1))
+        try await capture("article")
+    }
+
+    private static func regression(_ api: API) async throws {
+        func check(_ ok: Bool, _ label: String) throws {
+            if !ok { throw ServiceError(error: label) }
+        }
+        do {
+            try await api.login("wrong")
+            throw URLError(.badServerResponse)
+        } catch let error as ServiceError {
+            try check(error.error == "PIN 错误" && !api.loggedIn, "login")
+        }
+        try await api.login("fixture")
+        let contacts = Resource<[Friend]>()
+        await contacts.load { try await api.friends() }
+        try check(contacts.value?.first?.id == 1, "contacts")
+        try check(try await api.friend(1).region == "福建 · 福州", "region")
+        try check(try await api.posts().count == 4, "public request")
+        try check(try await api.article(1).contains("swift"), "article")
+        do {
+            _ = try await api.friend(2)
+            throw URLError(.badServerResponse)
+        } catch is ServiceError {}
+        let existing = try await api.resume()
+        var entry = try await api.save(Entry(id: 0, kind: .work, startDate: "2024-02", title: "测试"))
+        try check(existing.count == 3 && entry.id == 10, "create")
+        entry.title = "修改"
+        entry.endDate = "2025"
+        try check(try await api.save(entry).endDate == "2025", "update")
+        try await api.delete(entry.id)
+
+        let old = Task { try await api.friend(3) }
+        try await Task.sleep(for: .milliseconds(50))
+        api.logout()
+        do {
+            _ = try await old.value
+            throw ServiceError(error: "accepted stale response")
+        } catch is CancellationError {}
+        try await api.login("expired")
+        do {
+            _ = try await api.friends()
+            throw ServiceError(error: "expected 401")
+        } catch is CancellationError {}
+        try check(!api.loggedIn && api.notice != nil, "401 logout")
+    }
+}
+#endif

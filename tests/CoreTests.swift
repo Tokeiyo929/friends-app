@@ -1,0 +1,33 @@
+import Foundation
+
+@main
+enum CoreTests {
+    static func main() throws {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        for valid in ["2024", "2024-02", "2024-02-29", "2000-02-29"] {
+            precondition(PartialDate.valid(valid), valid)
+        }
+        for invalid in ["", "0000", "2024-00", "2024-13", "2024-1", "2024-01-00", "2023-02-29", "2024-04-31"] {
+            precondition(!PartialDate.valid(invalid), invalid)
+        }
+        var entry = Entry(id: 1, kind: .edu, startDate: "2024-02-29", endDate: "2024", title: "测试")
+        precondition(entry.problem == nil && entry.range == "2024年2月29日 – 2024年")
+        entry.endDate = "2024-01"
+        precondition(entry.problem != nil)
+        entry.endDate = nil
+        precondition(entry.range.hasSuffix("至今"))
+        print("Partial dates OK")
+
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let rows = try decoder.decode([Friend].self, from: Data("""
+        [{"id":1,"name":null},{"id":2,"name":" Alice ","phone":"1381234","added_at":"2025-01-01T01:00:00Z"},
+         {"id":3,"name":"陈","province":"Shanghai","city":"Shanghai","added_at":"2024-02-01T01:23:45.100Z"}]
+        """.utf8))
+        precondition(Friend.ordered(rows).map(\.id) == [3, 2, 1])
+        precondition(rows[0].displayName == "未命名" && rows[0].initial == "#")
+        precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
+        precondition(rows[2].region == "上海")
+        print("Contact decoding, sorting, search and region OK")
+    }
+}

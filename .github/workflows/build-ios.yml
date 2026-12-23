@@ -1,0 +1,105 @@
+name: Build Friends iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'tests/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile core tests
+        timeout-minutes: 4
+        run: swiftc ios/Friends/{Models,Regions}.swift tests/CoreTests.swift -o /tmp/friends-tests
+
+      - name: Run core tests
+        timeout-minutes: 2
+        run: /tmp/friends-tests
+
+      - name: Build unsigned device app
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Friends.xcodeproj -scheme Friends -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            2>&1 | tee device.log | tail -60
+
+      - name: Package and verify IPA
+        run: |
+          mkdir Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/Friends.app Payload/
+          test -x Payload/Friends.app/Friends
+          test "$(plutil -extract CFBundleVersion raw Payload/Friends.app/Info.plist)" = "$GITHUB_RUN_NUMBER"
+          zip -qry friends-unsigned.ipa Payload
+          unzip -tq friends-unsigned.ipa
+
+      - name: Build simulator app
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          print(next(d["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items()
+                     if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcodebuild -project ios/Friends.xcodeproj -scheme Friends -configuration Debug \
+            -destination "platform=iOS Simulator,id=$udid" -derivedDataPath ios/build \
+            2>&1 | tee simulator.log | tail -60
+
+      - name: Run in-app tests and capture screens
+        timeout-minutes: 8
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Friends.app
+          bash tests/run_simulator_tests.sh "$UDID"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: |
+            smoke/
+            *.log
+            ios/Friends.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: friends-unsigned-ipa
+          path: friends-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: friends-unsigned-ipa
+      - name: Publish IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ipa-$GITHUB_RUN_NUMBER" friends-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "朋友 · 未签名 IPA (build $GITHUB_RUN_NUMBER)" \
+            --notes "适用于 iOS 17 或更高版本。下载 friends-unsigned.ipa 后，使用 Sideloadly 等工具重新签名并安装。"

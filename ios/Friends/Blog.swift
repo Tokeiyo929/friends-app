@@ -63,6 +63,7 @@ struct ArticleView: View {
         }
         .navigationTitle(post.project ?? "技术文档")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar { ShareLink(item: post.source) }
         .loading(article) { try await api.article(post.id) }
     }

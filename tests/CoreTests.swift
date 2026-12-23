@@ -21,12 +21,13 @@ enum CoreTests {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let rows = try decoder.decode([Friend].self, from: Data("""
-        [{"id":1,"name":null},{"id":2,"name":" Alice ","phone":"1381234","added_at":"2025-01-01T01:00:00Z"},
+        [{"id":"1","name":null,"phone":"100 / 200"},{"id":2,"name":" Alice ","phone":"+1 (38) 12-34","added_at":"2025-01-01T01:00:00Z"},
          {"id":3,"name":"陈","province":"Shanghai","city":"Shanghai","added_at":"2024-02-01T01:23:45.100Z"}]
         """.utf8))
         precondition(Friend.ordered(rows).map(\.id) == [3, 2, 1])
         precondition(rows[0].displayName == "未命名" && rows[0].initial == "#")
         precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
+        precondition(rows[0].dialURL == nil && rows[1].dialURL?.absoluteString == "tel:+1381234")
         precondition(rows[2].region == "上海")
         print("Contact decoding, sorting, search and region OK")
     }

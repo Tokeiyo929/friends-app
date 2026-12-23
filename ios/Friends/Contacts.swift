@@ -101,8 +101,7 @@ struct FriendView: View {
                     Section {
                         LabeledContent("电话", value: phone).textSelection(.enabled)
                         Button("拨打电话", systemImage: "phone") {
-                            let digits = phone.filter { $0.isNumber || $0 == "+" }
-                            guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else {
+                            guard let url = friend.dialURL else {
                                 callFailed = true
                                 return
                             }
@@ -126,6 +125,7 @@ struct FriendView: View {
             }
         }
         .navigationTitle("联系人详情").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .loading(data) { try await api.friend(id) }
         .alert("无法拨打电话，请复制号码", isPresented: $callFailed) { Button("好") {} }
     }

@@ -19,6 +19,8 @@ wait_for() {
 }
 
 for mode in autoTest autoSmoke; do
+  # Let the system's first-boot welcome banner disappear before the first capture.
+  if [[ "$mode" == autoSmoke ]]; then sleep 10; fi
   rm -f "$folder"/{ack-*,now-*,result.txt,done.txt}
   xcrun simctl launch --terminate-running-process "$udid" "$bundle" "-$mode" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
   if [[ "$mode" == autoSmoke ]]; then

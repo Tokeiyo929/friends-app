@@ -10,4 +10,5 @@ wrangler-*.log
 xcuserdata/
 DerivedData/
 ios/build/
+smoke/
 .DS_Store

@@ -59,7 +59,7 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             {"friends":[
                 {"id":1,"name":"林晓雨","phone":"138 0000 0123","added_at":"2020-09-01T00:00:00.000Z"},
                 {"id":2,"name":"陈言","phone":"135 0000 0793","avatar_url":"https://example.invalid/missing"},
-                {"id":3,"name":"Alex Chen · 开源社区开发者大会志愿者小组","phone":"+1 202 555 0142"},
+                {"id":"3","name":"Alex Chen · 开源社区开发者大会志愿者小组","phone":"+1 202 555 0142","added_at":"2021-04-22T10:20:00Z"},
                 {"id":4,"name":null},{"id":5,"name":"许嘉禾","phone":"186 0000 0306"},
                 {"id":6,"name":"邹然"},{"id":7,"name":"周知遥","phone":"139 0000 0632"}]}
             """)

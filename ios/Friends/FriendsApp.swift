@@ -89,14 +89,16 @@ private struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "person.2.circle.fill")
-                    .font(.system(size: 76)).foregroundStyle(.tint).accessibilityHidden(true)
+                Image("FriendsMark")
+                    .resizable().frame(width: 82, height: 82)
+                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .accessibilityHidden(true)
                 Text("朋友").font(.largeTitle.bold())
                 Text("输入访问密码，查看联系人和个人履历。")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 SecureField("访问密码", text: $password)
                     .textContentType(.password).submitLabel(.go).onSubmit(submit)
-                    .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+                    .padding().background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
                 if let message = failure ?? api.notice {
                     Text(message).foregroundStyle(.red)
                 }

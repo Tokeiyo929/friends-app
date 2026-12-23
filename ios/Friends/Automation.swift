@@ -52,6 +52,8 @@ enum Automation {
         try await capture("contacts")
         route.contacts = [1]
         try await capture("detail")
+        route.contacts = []
+        try await Task.sleep(for: .milliseconds(600))
         route.tab = .resume
         try await capture("resume")
         route.editor = try await api.resume().first

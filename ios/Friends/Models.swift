@@ -9,6 +9,32 @@ struct Friend: Decodable, Identifiable {
     let name, phone, avatarUrl, addedAt: String?
     let province, city, description, notes, resume: String?
 
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        // Neon can return a big integer identifier as a decimal string.
+        if let string = try? fields.decode(String.self, forKey: .id), let number = Int(string) {
+            id = number
+        } else {
+            id = try fields.decode(Int.self, forKey: .id)
+        }
+        func text(_ key: CodingKeys) -> String? {
+            (try? fields.decode(String.self, forKey: key))?.trimmed
+        }
+        name = text(.name)
+        phone = text(.phone)
+        avatarUrl = text(.avatarUrl)
+        addedAt = text(.addedAt)
+        province = text(.province)
+        city = text(.city)
+        description = text(.description)
+        notes = text(.notes)
+        resume = text(.resume)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, phone, avatarUrl, addedAt, province, city, description, notes, resume
+    }
+
     var displayName: String {
         guard let name, !name.trimmed.isEmpty else { return "未命名" }
         return name.trimmed
@@ -40,7 +66,19 @@ struct Friend: Decodable, Identifiable {
     }
 
     func matches(_ query: String) -> Bool {
-        query.isEmpty || displayName.localizedCaseInsensitiveContains(query) || phone?.contains(query) == true
+        query.isEmpty || displayName.localizedCaseInsensitiveContains(query)
+            || Self.compactNumber(phone ?? "").contains(Self.compactNumber(query))
+    }
+
+    private static func compactNumber(_ text: String) -> String {
+        text.filter { !$0.isWhitespace && !"()（）-".contains($0) }
+    }
+
+    var dialURL: URL? {
+        let number = Self.compactNumber(phone ?? "")
+        let digits = number.hasPrefix("+") ? number.dropFirst() : number[...]
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return URL(string: "tel:" + number)
     }
 }
 

@@ -4,7 +4,20 @@ import { PGlite } from "@electric-sql/pglite";
 import { handle } from "../src/worker.js";
 
 const db = new PGlite();
-const env = { CONTACTS_PIN: "test", DATABASE_URL: "in-memory" };
+const token = "a".repeat(64);
+const env = {
+  DATABASE_URL: "in-memory",
+  OWNER_LOGIN: {
+    idFromName: name => name,
+    get: () => ({
+      fetch(url, init) {
+        assert.equal(url, "https://owner/session");
+        const ok = init.headers.Authorization === "Bearer " + token;
+        return Response.json({ ok }, { status: ok ? 200 : 401 });
+      },
+    }),
+  },
+};
 const sql = { query: async (query, params) => (await db.query(query, params)).rows };
 
 before(async () => {
@@ -20,18 +33,18 @@ before(async () => {
 });
 after(() => db.close());
 
-async function call(path, method = "GET", body, pin = "test", config = env) {
+async function call(path, method = "GET", body, session = token) {
   const req = new Request("https://local" + path, {
-    method, headers: { "X-Pin": pin }, body: JSON.stringify(body),
+    method, headers: { Authorization: "Bearer " + session }, body: JSON.stringify(body),
   });
-  const res = await handle(req, config, () => sql);
+  const res = await handle(req, env, () => sql);
   return { status: res.status, ...await res.json() };
 }
 
 test("登录校验、无效请求和私有接口鉴权", async () => {
-  assert.equal((await call("/api/login", "POST", null)).status, 401);
-  assert.equal((await call("/api/login", "POST", { pin: "test" })).ok, true);
+  assert.equal((await call("/api/login", "POST", { pin: "test" })).status, 404);
   assert.equal((await call("/api/friends", "GET", undefined, "bad")).status, 401);
+  assert.equal((await call("/api/resume", "GET", undefined, "b".repeat(64))).status, 401);
   assert.equal((await call("/api/resume", "POST", null)).status, 400);
   assert.equal((await call("/api/friends/0")).status, 400);
 });

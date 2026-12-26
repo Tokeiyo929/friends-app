@@ -1,4 +1,5 @@
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { articleBody, groupPosts, parsePosts, parseProducts } from "../blog/assets/js/catalog.js";
@@ -29,8 +30,17 @@ for (const { id } of posts) {
 for (const file of files) copyFileSync(join(source, file), join(site, file));
 copyFileSync(join(site, "robots.txt"), join(output, "robots.txt"));
 
+// 对最终发布的字节计算指纹，同名文件被替换时只更新改动的内容。
+const versions = {};
+for (const path of readdirSync(site, { recursive: true }).sort()) {
+  if (/\.(?:md|png|jpe?g|gif|webp|avif|heic)$/i.test(path)) {
+    versions[path.replaceAll("\\", "/")] = createHash("sha256").update(readFileSync(join(site, path))).digest("hex");
+  }
+}
+
 // 原生目录沿用网页的排序与别名映射，产品内的文章顺序和网页一致。
 const catalog = {
+  versions,
   posts,
   products: products.map(product => ({
     ...product, post_ids: (groups.get(product.name) ?? []).map(post => post.id),

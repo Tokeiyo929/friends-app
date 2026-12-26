@@ -93,11 +93,13 @@ struct ArticleView: View {
         .navigationTitle(reading.product ?? post.project ?? "技术文档")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .loading(article) { Document(try await api.article(post.id), title: post.title) }
+        .loading(article) { refresh in
+            Document(try await api.article(post.id, refresh: refresh), title: post.title)
+        }
     }
 
     private func page(_ document: Document) -> some View {
-        let images = BlogImages(session: api.session)
+        let images = api.images
         let theme = Theme.reader(size: bodySize * (1 + 0.12 * CGFloat(textSize)))
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {

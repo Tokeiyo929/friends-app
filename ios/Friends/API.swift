@@ -44,7 +44,7 @@ private enum Keychain {
 }
 
 // Never forward a session or SMS credentials through a redirect.
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -55,6 +55,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor @Observable
 final class API {
     let session: URLSession
+    let blog: BlogCache
+    let catalogData = Resource<BlogCatalog>()
+    var images: BlogImages { BlogImages(cache: blog, versions: catalogData.value?.versions ?? [:]) }
     private let persistent: Bool
     private var token: String?
     private(set) var generation = 0
@@ -67,6 +70,10 @@ final class API {
     init(testSession: URLSession? = nil) {
         persistent = testSession == nil
         session = testSession ?? URLSession(configuration: .ephemeral)
+        let directory = testSession == nil
+            ? URL.cachesDirectory.appendingPathComponent("PublicBlog")
+            : URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        blog = BlogCache(session: testSession ?? URLSession(configuration: .ephemeral), directory: directory)
         token = persistent ? Keychain.read() : nil
     }
 
@@ -204,18 +211,24 @@ final class API {
         guard result.ok else { throw ServiceError.invalid }
     }
 
-    func catalog() async throws -> BlogCatalog {
-        try await request(BlogCatalog.self, "blog/catalog.json")
+    func catalog(refresh: Bool = false) async throws -> BlogCatalog {
+        if catalogData.value == nil { catalogData.value = await blog.savedCatalog() }
+        do {
+            let catalog = try await blog.refreshCatalog()
+            catalogData.value = catalog
+            return catalog
+        } catch {
+            if !refresh, let saved = catalogData.value { return saved }
+            throw error
+        }
     }
 
-    func article(_ id: Int) async throws -> String {
+    func article(_ id: Int, refresh: Bool = false) async throws -> String {
+        if refresh || catalogData.value == nil { _ = try await catalog(refresh: refresh) }
         let url = ServiceURL.blog.appendingPathComponent("post\(id).md")
-        let (data, response) = try await session.data(from: url, delegate: NoRedirect())
-        try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              let text = String(data: data, encoding: .utf8), !text.trimmed.isEmpty else {
+        guard let file = BlogFile(url, versions: catalogData.value?.versions ?? [:]) else {
             throw ServiceError(error: "文档加载失败，请刷新目录后重试")
         }
-        return text
+        return try await blog.article(file)
     }
 }

@@ -40,9 +40,10 @@ enum CoreTests {
         print("Contact decoding, sorting, search and region OK")
 
         let catalog = try decoder.decode(BlogCatalog.self, from: Data("""
-        {"products":[{"name":"游戏","aliases":["旧名称"],"post_ids":[3,1],"douyin_qr":"assets/code.png"}],
+        {"versions":{"images/a_b.png":"abc"},"products":[{"name":"游戏","aliases":["旧名称"],"post_ids":[3,1],"douyin_qr":"assets/code.png"}],
          "posts":[{"id":3,"title":"绘制","project":"旧名称"},{"id":2,"title":"其他"},{"id":1,"title":"存档"}]}
         """.utf8))
+        precondition(catalog.versions["images/a_b.png"] == "abc")
         let groups = catalog.groups
         precondition(groups.map(\.title) == ["游戏", "其他手记"])
         precondition(groups[0].matches("旧名称").map(\.id) == [3, 1])

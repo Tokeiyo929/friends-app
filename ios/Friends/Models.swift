@@ -187,6 +187,7 @@ struct Product: Decodable, Identifiable {
 }
 
 struct BlogCatalog: Decodable {
+    let versions: [String: String]
     let posts: [Post]
     let products: [Product]
 

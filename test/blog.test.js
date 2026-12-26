@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { handle } from "../src/worker.js";
@@ -37,6 +38,26 @@ test("网页与 App 共用全部已发布文章、产品顺序和图集，不打
     const markdown = readFileSync(file("/blog/post" + id + ".md"), "utf8");
     assert.equal(markdown, articleBody(raw).trim().replaceAll("\r\n", "\n"));
     assert.ok(existsSync(file("/blog/post" + id + ".html")));
+  }
+});
+
+test("目录指纹匹配已发布正文、正文配图、产品图标和图集", () => {
+  const { posts, products, versions } = JSON.parse(readFileSync(file("/blog/catalog.json")));
+  const verify = path => {
+    const bytes = readFileSync(file("/blog/" + path));
+    assert.equal(versions[path], createHash("sha256").update(bytes).digest("hex"), path);
+    return bytes;
+  };
+  for (const { id } of posts) {
+    const text = verify(`post${id}.md`).toString();
+    for (const [, src] of text.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) verify(src);
+  }
+  for (const product of products) {
+    if (product.icon) verify(product.icon);
+    for (const { src, preview } of product.images ?? []) {
+      verify(src);
+      if (preview) verify(preview);
+    }
   }
 });
 

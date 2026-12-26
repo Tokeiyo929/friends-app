@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PostsView: View {
     @Environment(API.self) private var api
-    @State private var data = Resource<BlogCatalog>()
+    private var data: Resource<BlogCatalog> { api.catalogData }
     @State private var search = ""
 
     var body: some View {
@@ -37,7 +37,7 @@ struct PostsView: View {
         }
         .navigationTitle("技术文档")
         .searchable(text: $search, prompt: "产品、手记或分类")
-        .loading(data) { try await api.catalog() }
+        .loading(data) { refresh in try await api.catalog(refresh: refresh) }
         .background {
             if data.value != nil { Color.clear.ready("posts") }
         }
@@ -94,7 +94,7 @@ private struct ProductOverview: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if let icon = ServiceURL.asset(product.icon) {
-                    BlogImage(provider: BlogImages(session: api.session), url: icon)
+                    api.images.thumbnail(icon)
                         .frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
                 }
                 Text(product.displayName).font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -115,9 +115,8 @@ private struct ProductOverview: View {
                     LazyHStack(spacing: 9) {
                         ForEach(images) { shot in
                             Button { selected = shot } label: {
-                                BlogImage(provider: BlogImages(session: api.session),
-                                          url: ServiceURL.asset(shot.preview ?? shot.src),
-                                          fallback: ServiceURL.asset(shot.src))
+                                api.images.thumbnail(ServiceURL.asset(shot.preview ?? shot.src),
+                                                     fallback: ServiceURL.asset(shot.src))
                                     .frame(width: shot.previewWidth, height: 172)
                                     .background(.quaternary)
                                     .clipShape(.rect(cornerRadius: 10))
@@ -180,7 +179,7 @@ private struct Gallery: View {
             TabView(selection: $selection) {
                 ForEach(images) { shot in
                     VStack(spacing: 12) {
-                        BlogImage(provider: BlogImages(session: api.session), url: ServiceURL.asset(shot.src))
+                        api.images.thumbnail(ServiceURL.asset(shot.src))
                         if let alt = shot.alt { Text(alt).font(.footnote).padding(.horizontal) }
                     }.padding(.bottom, 52).tag(shot.id)
                 }
@@ -194,39 +193,44 @@ private struct Gallery: View {
 }
 
 struct BlogImages: ImageProvider, InlineImageProvider {
-    let session: URLSession
+    let cache: BlogCache
+    let versions: [String: String]
 
     func image(with url: URL, label: String) async throws -> Image {
-        Image(uiImage: try await load(url))
+        guard let file = BlogFile(url, versions: versions) else { throw URLError(.unsupportedURL) }
+        return Image(uiImage: try await cache.image(file))
     }
 
-    func load(_ url: URL) async throws -> UIImage {
-        guard url.scheme == "https" else { throw URLError(.unsupportedURL) }
-        let (data, response) = try await session.data(from: url)
-        guard response.url?.scheme == "https", let image = UIImage(data: data) else {
-            throw URLError(.cannotDecodeContentData)
-        }
-        return image
+    func makeImage(url: URL?) -> some View {
+        let file = BlogFile(url, versions: versions)
+        return ArticleFigure(cache: cache, file: file).id(file)
     }
 
-    func makeImage(url: URL?) -> some View { ArticleFigure(provider: self, url: url) }
+    func thumbnail(_ url: URL?, fallback: URL? = nil) -> some View {
+        let files = [url, fallback == url ? nil : fallback].compactMap { BlogFile($0, versions: versions) }
+        return BlogImage(cache: cache, files: files).id(files)
+    }
 }
 
 private struct BlogImage: View {
-    let provider: BlogImages
-    let url: URL?
-    var fallback: URL? = nil
-    @State private var image: Image?
+    let cache: BlogCache
+    let files: [BlogFile]
+    @State private var image: UIImage?
 
     var body: some View {
         Group {
-            if let image { image.resizable().scaledToFit() }
+            if let current = image ?? files.first.flatMap(cache.cachedImage) {
+                Image(uiImage: current).resizable().scaledToFit()
+            }
             else { Image(systemName: "photo").foregroundStyle(.secondary) }
-        }.task(id: url) {
-            image = nil
-            if let url { image = try? await provider.image(with: url, label: "") }
-            if image == nil, let fallback, fallback != url, !Task.isCancelled {
-                image = try? await provider.image(with: fallback, label: "")
+        }.task {
+            guard image == nil else { return }
+            for file in files {
+                guard !Task.isCancelled else { return }
+                if let result = try? await cache.image(file) {
+                    image = result
+                    return
+                }
             }
         }
     }

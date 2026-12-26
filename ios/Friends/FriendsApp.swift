@@ -214,8 +214,12 @@ final class Resource<Value> {
 
 @MainActor extension View {
     func loading<Value>(_ resource: Resource<Value>, fetch: @escaping () async throws -> Value) -> some View {
-        self.task { await resource.load(fetch) }
-            .refreshable { await resource.load(force: true, fetch) }
+        loading(resource) { _ in try await fetch() }
+    }
+
+    func loading<Value>(_ resource: Resource<Value>, fetch: @escaping (Bool) async throws -> Value) -> some View {
+        self.task { await resource.load { try await fetch(false) } }
+            .refreshable { await resource.load(force: true) { try await fetch(true) } }
             .overlay {
                 if resource.value == nil && resource.failure == nil { ProgressView("正在加载…") }
             }
@@ -224,7 +228,7 @@ final class Resource<Value> {
                     HStack {
                         Text(message).font(.callout)
                         Spacer()
-                        Button("重试") { Task { await resource.load(force: true, fetch) } }
+                        Button("重试") { Task { await resource.load(force: true) { try await fetch(true) } } }
                     }
                     .padding().background(.regularMaterial)
                 }

@@ -12,6 +12,7 @@ enum Automation {
         guard enabled else { return }
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try await checkCache(relaunched: smoke)
             if smoke { try await tour(api, route) }
             else { try await regression(API(testSession: FixtureProtocol.session())) }
             finish("PASS")
@@ -67,11 +68,22 @@ enum Automation {
         try await Task.sleep(for: .seconds(1))
         route.tab = .blog
         try await capture("posts")
-        let catalog = try await api.catalog()
+        guard let catalog = api.catalogData.value else { throw ServiceError.invalid }
         if let group = catalog.groups.first(where: { !$0.posts.isEmpty }), let first = group.posts.first {
             route.articles = [Reading(post: first, scope: group.posts, product: group.product?.displayName)]
         }
         try await capture("article")
+        let article = route.articles
+        route.articles = []
+        try await wait("return to posts") { visible.contains("posts") && !visible.contains("article") }
+        try await Task.sleep(for: .milliseconds(500))
+        if let path = catalog.products.first?.images?.first,
+           let url = ServiceURL.asset(path.preview ?? path.src), FixtureProtocol.requests(url) != 1 {
+            throw ServiceError(error: "目录返回后首图请求次数异常")
+        }
+        route.articles = article
+        try await wait("reopen article") { visible.contains("article") }
+        try await Task.sleep(for: .milliseconds(600))
         route.readerStep = .code
         try await capture("code", waitingFor: "article")
         route.readerStep = .contents

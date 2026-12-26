@@ -1,7 +1,14 @@
 #if DEBUG
 import Foundation
+import os
 
 final class FixtureProtocol: URLProtocol, @unchecked Sendable {
+    private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
+
+    static func requests(_ url: URL) -> Int {
+        counts.withLock { $0[url.path, default: 0] }
+    }
+
     static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]
@@ -16,6 +23,7 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         guard let url = request.url else { return }
         let authorization = request.value(forHTTPHeaderField: "Authorization")
         let path = url.path
+        Self.counts.withLock { $0[path, default: 0] += 1 }
         let auth = path.hasPrefix("/api/") || path == "/auth/logout"
         let response: (Int, String)
         if auth && authorization != "Bearer " + String(repeating: "a", count: 64) {

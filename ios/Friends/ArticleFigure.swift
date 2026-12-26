@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct ArticleFigure: View {
-    let provider: BlogImages
-    let url: URL?
+    let cache: BlogCache
+    let file: BlogFile?
     @State private var image: UIImage?
     @State private var failed = false
     @State private var enlarged = false
@@ -10,7 +10,7 @@ struct ArticleFigure: View {
 
     var body: some View {
         Group {
-            if let image {
+            if let image = image ?? file.flatMap(cache.cachedImage) {
                 Button { enlarged = true } label: {
                     Image(uiImage: image).resizable().scaledToFit()
                         .clipShape(.rect(cornerRadius: 8))
@@ -28,6 +28,8 @@ struct ArticleFigure: View {
                         }
                         .preferredColorScheme(.dark)
                 }
+            } else if file == nil {
+                Image(systemName: "photo").foregroundStyle(.secondary)
             } else if failed {
                 Button("图片加载失败，点此重试", systemImage: "arrow.clockwise") { attempt += 1 }
                     .frame(minHeight: 64)
@@ -36,12 +38,11 @@ struct ArticleFigure: View {
             }
         }
         .task(id: attempt) {
-            guard image == nil, let url else { return }
+            guard image == nil, let file else { return }
             failed = false
-            image = try? await provider.load(url)
+            image = try? await cache.image(file)
             failed = image == nil && !Task.isCancelled
         }
-        .id(url)
     }
 }
 

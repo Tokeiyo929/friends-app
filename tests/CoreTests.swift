@@ -30,5 +30,24 @@ enum CoreTests {
         precondition(rows[0].dialURL == nil && rows[1].dialURL?.absoluteString == "tel:+1381234")
         precondition(rows[2].region == "上海")
         print("Contact decoding, sorting, search and region OK")
+
+        let catalog = try decoder.decode(BlogCatalog.self, from: Data("""
+        {"products":[{"name":"游戏","aliases":["旧名称"],"post_ids":[3,1],"douyin_qr":"assets/code.png"}],
+         "posts":[{"id":3,"title":"绘制","project":"旧名称"},{"id":2,"title":"其他"},{"id":1,"title":"存档"}]}
+        """.utf8))
+        let groups = catalog.groups
+        precondition(groups.map(\.title) == ["游戏", "其他手记"])
+        precondition(groups[0].matches("旧名称").map(\.id) == [3, 1])
+        precondition(groups[0].matches("存档").map(\.id) == [1])
+        precondition(groups[1].posts.map(\.id) == [2])
+        let reading = Reading(post: groups[0].posts[0], scope: groups[0].posts, product: groups[0].title)
+        precondition(reading.adjacent(-1) == nil && reading.adjacent(1)?.post.id == 1)
+        precondition(reading.post.source.path == "/blog/post3.html")
+        precondition(ServiceURL.asset(groups[0].product?.douyinQr)?.path == "/blog/assets/code.png")
+        precondition(ServiceURL.asset("https://example.org/img.png") == nil)
+        let sections = ArticleSection.split("导语\n## 同名\n~~~\n## 代码\n~~~\n## 同名\n正文")
+        precondition(sections.compactMap(\.title) == ["同名", "同名"])
+        precondition(sections.map(\.id) == [0, 1, 5])
+        print("Blog catalog, search, links, reading scope and outline OK")
     }
 }

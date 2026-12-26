@@ -50,7 +50,6 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
 @MainActor @Observable
 final class API {
-    private let base = URL(string: "https://friends.tuqingyu.xyz")!
     let session: URLSession
     private let persistent: Bool
     private var pin: String?
@@ -70,14 +69,13 @@ final class API {
     private struct Detail: Decodable { let friend: Friend }
     private struct Resume: Decodable { let resume: [Entry] }
     private struct Saved: Decodable { let entry: Entry }
-    private struct Posts: Decodable { let posts: [Post] }
     private struct Article: Decodable { let markdown: String }
 
     private func request<T: Decodable>(_ type: T.Type, _ path: String, method: String = "GET",
                                        body: Data? = nil) async throws -> T {
         let privateRoute = path.hasPrefix("api/") && path != "api/login"
         let stamp = generation
-        var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 20)
+        var req = URLRequest(url: ServiceURL.base.appendingPathComponent(path), timeoutInterval: 20)
         req.httpMethod = method
         if privateRoute {
             guard let pin else { throw CancellationError() }
@@ -157,8 +155,8 @@ final class API {
         guard result.ok else { throw ServiceError.invalid }
     }
 
-    func posts() async throws -> [Post] {
-        try await request(Posts.self, "blog/api/posts").posts
+    func catalog() async throws -> BlogCatalog {
+        try await request(BlogCatalog.self, "blog/api/posts")
     }
 
     func article(_ id: Int) async throws -> String {

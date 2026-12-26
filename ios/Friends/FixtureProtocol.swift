@@ -91,9 +91,11 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             return (200, #"{"ok":true}"#)
         case ("GET", "/blog/api/posts"):
             return (200, """
-            {"posts":[
+            {"products":[{"name":"开发笔记","start":"2026-11","tags":["iOS:1"],"post_ids":[1,2],
+              "intro":"记录移动应用从离线写入、图片加载到服务端同步的实现过程。"},
+              {"name":"服务端","start":"2026-10","tags":[],"post_ids":[3]}],"posts":[
               {"id":1,"title":"离线优先的移动应用如何同步数据","project":"开发笔记","date":"2026-12-20","excerpt":"从本地写入到网络恢复，处理重复请求和并发更新。"},
-              {"id":2,"title":"SwiftUI 列表中的图片加载与缓存","project":"iOS","date":"2026-11-30"},
+              {"id":2,"title":"SwiftUI 列表中的图片加载与缓存","project":"开发笔记","date":"2026-11-30"},
               {"id":3,"title":"用 Cloudflare Workers 构建轻量级文档服务","project":"服务端","date":"2026-10-04"},
               {"id":4,"title":"定位启动阶段的耗时操作","project":"性能优化","date":"2026-09-11"}]}
             """)

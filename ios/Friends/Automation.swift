@@ -66,7 +66,10 @@ enum Automation {
         try await Task.sleep(for: .seconds(1))
         route.tab = .blog
         try await capture("posts")
-        route.articles = Array(try await api.posts().prefix(1))
+        let catalog = try await api.catalog()
+        if let group = catalog.groups.first, let first = group.posts.first {
+            route.articles = [Reading(post: first, scope: group.posts, product: group.title)]
+        }
         try await capture("article")
     }
 
@@ -85,7 +88,8 @@ enum Automation {
         await contacts.load { try await api.friends() }
         try check(contacts.value?.first?.id == 1, "contacts")
         try check(try await api.friend(1).region == "福建 · 福州", "region")
-        try check(try await api.posts().count == 4, "public request")
+        let catalog = try await api.catalog()
+        try check(catalog.posts.count == 4 && catalog.groups.first?.posts.count == 2, "public catalog")
         try check(try await api.article(1).contains("swift"), "article")
         do {
             _ = try await api.friend(2)

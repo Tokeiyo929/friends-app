@@ -32,7 +32,7 @@ final class Routes {
     enum Tab { case friends, resume, blog }
     var tab = Tab.friends
     var contacts: [Int] = []
-    var articles: [Post] = []
+    var articles: [Reading] = []
     var editor: Entry?
 }
 
@@ -69,7 +69,7 @@ struct RootView: View {
 
             NavigationStack(path: $route.articles) {
                 PostsView()
-                    .navigationDestination(for: Post.self) { ArticleView(post: $0) }
+                    .navigationDestination(for: Reading.self) { ArticleView(reading: $0).id($0.post.id) }
             }
             .tabItem { Label("技术文档", systemImage: "book") }.tag(Routes.Tab.blog)
         }

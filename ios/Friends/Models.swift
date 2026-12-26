@@ -133,9 +133,117 @@ enum PartialDate {
     }
 }
 
+enum ServiceURL {
+    static let base = URL(string: "https://friends.tuqingyu.xyz")!
+    static let blog = base.appendingPathComponent("blog", isDirectory: true)
+
+    static func asset(_ path: String?) -> URL? {
+        guard let path, !path.isEmpty, let url = URL(string: path, relativeTo: blog)?.absoluteURL,
+              url.scheme == "https", url.host == blog.host, url.path.hasPrefix("/blog/") else { return nil }
+        return url
+    }
+}
+
 struct Post: Decodable, Identifiable, Hashable {
     let id: Int
     let title: String
-    let date, project, category, excerpt: String?
-    var source: URL { URL(string: "https://tokeiyo929.github.io/blog/post\(id).html")! }
+    let date, project, category: String?
+    var source: URL { ServiceURL.blog.appendingPathComponent("post\(id).html") }
+}
+
+struct Product: Decodable, Identifiable {
+    let name: String
+    let title, start, intro, icon, link, qr, douyinQr, note: String?
+    let tags, aliases: [String]?
+    let postIds: [Int]
+    let images: [Screenshot]?
+    var id: String { name }
+    var displayName: String { title ?? name }
+
+    struct Screenshot: Decodable, Identifiable {
+        let src: String
+        let preview, alt: String?
+        let width, height: Int?
+        var id: String { src }
+    }
+}
+
+struct BlogCatalog: Decodable {
+    let posts: [Post]
+    let products: [Product]?
+
+    var groups: [PostGroup] {
+        let byID = Dictionary(posts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let products = products ?? []
+        var groups = products.map { product in
+            PostGroup(product: product, posts: product.postIds.compactMap { byID[$0] })
+        }
+        let assigned = Set(products.flatMap(\.postIds))
+        let remaining = posts.filter { !assigned.contains($0.id) }
+        if !remaining.isEmpty { groups.append(PostGroup(product: nil, posts: remaining)) }
+        return groups
+    }
+}
+
+struct PostGroup: Identifiable {
+    let product: Product?
+    let posts: [Post]
+    var id: String { product?.name ?? "" }
+    var title: String { product?.displayName ?? "其他手记" }
+
+    func matches(_ query: String) -> [Post] {
+        if query.isEmpty || ([title, id] + (product?.aliases ?? [])).contains(where: { $0.localizedCaseInsensitiveContains(query) }) {
+            return posts
+        }
+        return posts.filter { post in
+            [post.title, post.project, post.category].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(query) }
+        }
+    }
+}
+
+struct Reading: Hashable {
+    let post: Post
+    let scope: [Post]
+    let product: String?
+
+    func adjacent(_ offset: Int) -> Reading? {
+        guard let index = scope.firstIndex(where: { $0.id == post.id }),
+              scope.indices.contains(index + offset) else { return nil }
+        return Reading(post: scope[index + offset], scope: scope, product: product)
+    }
+}
+
+struct ArticleSection: Identifiable {
+    let id: Int
+    let title: String?
+    let markdown: String
+
+    // 只在代码围栏外的标题处分段，目录跳转用行号区分同名章节。
+    static func split(_ source: String) -> [Self] {
+        let lines = source.components(separatedBy: "\n")
+        var sections: [Self] = []
+        var start = 0
+        var title: String?
+        var fence: Substring?
+        func append(until end: Int) {
+            let body = lines[start..<end].joined(separator: "\n").trimmed
+            if !body.isEmpty { sections.append(Self(id: start, title: title, markdown: body)) }
+        }
+        for (index, line) in lines.enumerated() {
+            let text = line.drop(while: { $0 == " " })
+            if let marker = fence {
+                if text.hasPrefix(marker), text.drop(while: { $0 == marker.first }).allSatisfy(\.isWhitespace) {
+                    fence = nil
+                }
+            } else if text.hasPrefix("```") || text.hasPrefix("~~~") {
+                fence = text.prefix(while: { $0 == text.first })
+            } else if let prefix = ["# ", "## ", "### "].first(where: { line.hasPrefix($0) }) {
+                append(until: index)
+                start = index
+                title = String(line.dropFirst(prefix.count)).trimmed
+            }
+        }
+        append(until: lines.count)
+        return sections
+    }
 }

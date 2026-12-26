@@ -105,7 +105,7 @@
             "name": "MyFood",
             "start": "2026-09",
             "tags": [],
-            "intro": "iOS 记食品应用（SwiftUI），要求全功能离线可用：磁盘缓存、离线写操作队列、恢复联网后按 client_key 幂等重放同步，服务端为 Cloudflare Worker（Neon 存储 + 对象存储签名直传）。手记覆盖写队列与三方对比同步的设计与三处崩溃修复。"
+            "intro": "iOS 记食品应用（SwiftUI），要求全功能离线可用：磁盘缓存、离线写操作队列、恢复联网后按 client_key 幂等重放同步，服务端为 Cloudflare Worker（Neon 存储 + 对象存储签名直传）。"
         }
     ]
 }

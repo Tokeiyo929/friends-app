@@ -16,6 +16,8 @@
 
 ## 文章管理
 
+博客只收录游戏开发相关的文章，不收录与游戏无关的应用开发记录。
+
 建议使用 Python 3.11 或更高版本。本地预览只需标准库；发布需要 markdown 包（`python -m pip install -r requirements.txt`），用于把 Markdown 转成 RSS 全文订阅的 HTML 正文。
 
 | 操作 | 命令 |

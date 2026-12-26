@@ -3,6 +3,14 @@ import Foundation
 @main
 enum CoreTests {
     static func main() throws {
+        precondition(SMSLogin.number("130 0000-0000") == "+8613000000000")
+        precondition(SMSLogin.number("+86 13000000000") == "+8613000000000")
+        precondition(SMSLogin.number("8613000000000") == "+8613000000000")
+        for invalid in ["", "13000", "+1 13000000000", "12000000000", "a13000000000"] {
+            precondition(SMSLogin.number(invalid) == nil)
+        }
+        precondition(SMSLogin.validCode("012345") && !SMSLogin.validCode("12345x"))
+        precondition(SMSLogin.validToken(String(repeating: "a", count: 64)) && !SMSLogin.validToken("123456"))
         setvbuf(stdout, nil, _IOLBF, 0)
         for valid in ["2024", "2024-02", "2024-02-29", "2000-02-29"] {
             precondition(PartialDate.valid(valid), valid)

@@ -44,8 +44,8 @@ struct ContactsView: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名或电话号码")
         .toolbar {
             Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right") { confirmLogout = true }
-                .confirmationDialog("退出后需要重新输入访问密码", isPresented: $confirmLogout, titleVisibility: .visible) {
-                    Button("退出登录", role: .destructive) { api.logout() }
+                .confirmationDialog("退出后需要重新获取短信验证码", isPresented: $confirmLogout, titleVisibility: .visible) {
+                    Button("退出登录", role: .destructive) { Task { await api.logout() } }
                 }
         }
         .loading(data) { try await api.friends() }

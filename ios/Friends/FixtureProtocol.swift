@@ -14,14 +14,14 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let pin = request.value(forHTTPHeaderField: "X-Pin")
+        let authorization = request.value(forHTTPHeaderField: "Authorization")
         let path = url.path
-        let auth = path.hasPrefix("/api/") && path != "/api/login"
+        let auth = path.hasPrefix("/api/") || path == "/auth/logout"
         let response: (Int, String)
-        if auth && pin != "fixture" {
+        if auth && authorization != "Bearer " + String(repeating: "a", count: 64) {
             response = (401, #"{"error":"未登录"}"#)
-        } else if !auth && pin != nil {
-            response = (400, #"{"error":"公开请求携带了 PIN"}"#)
+        } else if !auth && authorization != nil {
+            response = (400, #"{"error":"公开请求携带了登录会话"}"#)
         } else if path.hasPrefix("/blog/"), request.httpMethod == "GET" {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("autotest/blog")
             let file = root.appendingPathComponent(String(path.dropFirst(6))).standardizedFileURL
@@ -62,10 +62,18 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
 
     private func fixture(_ method: String, _ path: String) -> (Int, String) {
         switch (method, path) {
-        case ("POST", "/api/login"):
-            guard let password = body()["pin"] as? String, ["fixture", "expired"].contains(password) else {
-                return (401, #"{"error":"PIN 错误"}"#)
+        case ("POST", "/auth/send"):
+            guard body()["phone"] as? String == "+8613000000000" else {
+                return (429, #"{"ok":false,"retryAfter":120}"#)
             }
+            return (200, #"{"ok":true}"#)
+        case ("POST", "/auth/verify"):
+            let fields = body()
+            guard fields["phone"] as? String == "+8613000000000", let code = fields["code"] as? String,
+                  ["012345", "999999"].contains(code) else { return (401, #"{"ok":false}"#) }
+            let value = String(repeating: code == "012345" ? "a" : "b", count: 64)
+            return (200, #"{"ok":true,"token":"\#(value)"}"#)
+        case ("POST", "/auth/logout"):
             return (200, #"{"ok":true}"#)
         case ("GET", "/api/friends"):
             return (200, """

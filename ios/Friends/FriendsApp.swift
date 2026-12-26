@@ -87,46 +87,106 @@ struct RootView: View {
 
 private struct LoginView: View {
     @Environment(API.self) private var api
-    @State private var password = ""
+    @State private var phone = ""
+    @State private var code = ""
+    @State private var sent = false
     @State private var failure: String?
+    @FocusState private var enteringCode: Bool
+
+    private var number: String? { SMSLogin.number(phone) }
+    private var busy: Bool { api.signingIn || api.sendingCode }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                Image("FriendsMark")
-                    .resizable().frame(width: 82, height: 82)
-                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                    .accessibilityHidden(true)
-                Text("朋友").font(.largeTitle.bold())
-                Text("输入访问密码，查看联系人和个人履历。")
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                SecureField("访问密码", text: $password)
-                    .textContentType(.password).submitLabel(.go).onSubmit(submit)
-                    .padding().background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                if let message = failure ?? api.notice {
-                    Text(message).foregroundStyle(.red)
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
+                    Image("FriendsMark")
+                        .resizable().frame(width: 82, height: 82)
+                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text("朋友").font(.largeTitle.bold())
+                    Text("使用机主手机号登录，查看联系人和个人履历。")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        Text("+86").foregroundStyle(.secondary)
+                        Divider().frame(height: 22)
+                        TextField("手机号", text: $phone)
+                            .keyboardType(.phonePad).textContentType(.telephoneNumber)
+                            .onChange(of: phone) {
+                                if let normalized = number { phone = String(normalized.dropFirst(3)) }
+                            }
+                            .onChange(of: number) { code = ""; sent = false; failure = nil }
+                    }
+                    .padding().background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+
+                    HStack {
+                        TextField("6 位验证码", text: $code)
+                            .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            .focused($enteringCode)
+                            .onChange(of: code) {
+                                code = String(code.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                                failure = nil
+                            }
+                        if api.sendingCode {
+                            ProgressView()
+                        } else {
+                            TimelineView(.periodic(from: .now, by: 1)) { clock in
+                                let wait = max(0, Int(ceil(api.resendAt.timeIntervalSince(clock.date))))
+                                Button(wait > 60 ? "稍后再试" : wait > 0 ? "\(wait) 秒后重发" : "获取验证码",
+                                       action: send)
+                                    .disabled(number == nil || wait > 0)
+                                    .font(.subheadline.weight(.medium))
+                            }
+                        }
+                    }
+                    .padding().background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+                    if let message = failure ?? api.notice {
+                        Text(message).font(.footnote).foregroundStyle(.red)
+                    } else if sent {
+                        Text("验证码已发送，5 分钟内有效。").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(busy)
+
                 Button(action: submit) {
                     Group {
                         if api.signingIn { ProgressView() } else { Text("登录").bold() }
                     }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(password.trimmed.isEmpty || api.signingIn)
+                .disabled(number == nil || !SMSLogin.validCode(code) || busy)
             }
             .frame(maxWidth: 400).padding(28)
-            .frame(maxWidth: .infinity).padding(.top, 60)
+            .frame(maxWidth: .infinity).padding(.top, 44)
         }
         .scrollDismissesKeyboard(.interactively)
         .ready("login")
     }
 
+    private func send() {
+        guard let number, !busy else { return }
+        code = ""
+        failure = nil
+        sent = false
+        Task {
+            do {
+                try await api.sendCode(to: number)
+                sent = true
+                enteringCode = true
+            } catch is CancellationError {} catch { failure = error.localizedDescription }
+        }
+    }
+
     private func submit() {
-        guard !password.trimmed.isEmpty, !api.signingIn else { return }
+        guard let number, !busy else { return }
+        enteringCode = false
         failure = nil
         Task {
-            do { try await api.login(password) }
-            catch { failure = error.localizedDescription }
+            do { try await api.login(phone: number, code: code) }
+            catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }
 }

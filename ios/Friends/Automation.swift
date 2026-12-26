@@ -48,7 +48,8 @@ enum Automation {
         route.tab = .resume
         try await capture("locked")
         route.tab = .friends
-        try await api.login("fixture")
+        try await api.sendCode(to: "13000000000")
+        try await api.login(phone: "13000000000", code: "012345")
         try await capture("contacts")
         route.contacts = [1]
         try await capture("detail")
@@ -81,13 +82,23 @@ enum Automation {
         func check(_ ok: Bool, _ label: String) throws {
             if !ok { throw ServiceError(error: label) }
         }
+        let throttled = API(testSession: FixtureProtocol.session())
         do {
-            try await api.login("wrong")
+            try await throttled.sendCode(to: "13000000001")
+            throw URLError(.badServerResponse)
+        } catch is ServiceError {
+            try check(throttled.resendAt.timeIntervalSinceNow > 60, "send limit")
+        }
+        let phone = "+8613000000000"
+        try await api.sendCode(to: phone)
+        try check(api.resendAt > Date() && !api.loggedIn, "SMS requested")
+        do {
+            try await api.login(phone: phone, code: "123456")
             throw URLError(.badServerResponse)
         } catch let error as ServiceError {
-            try check(error.error == "PIN 错误" && !api.loggedIn, "login")
+            try check(error.error.contains("验证码") && !api.loggedIn, "invalid SMS code")
         }
-        try await api.login("fixture")
+        try await api.login(phone: phone, code: "012345")
         let contacts = Resource<[Friend]>()
         await contacts.load { try await api.friends() }
         try check(contacts.value?.first?.id == 1, "contacts")
@@ -113,12 +124,13 @@ enum Automation {
 
         let old = Task { try await api.friend(3) }
         try await Task.sleep(for: .milliseconds(50))
-        api.logout()
+        await api.logout()
+        try check(!api.loggedIn, "logout")
         do {
             _ = try await old.value
             throw ServiceError(error: "accepted stale response")
         } catch is CancellationError {}
-        try await api.login("expired")
+        try await api.login(phone: phone, code: "999999")
         do {
             _ = try await api.friends()
             throw ServiceError(error: "expected 401")

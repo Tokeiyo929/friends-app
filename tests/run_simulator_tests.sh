@@ -4,6 +4,8 @@ udid=$1
 bundle=xyz.tuqingyu.friends
 folder="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/autotest"
 mkdir -p "$folder" smoke
+node scripts/build-blog.mjs
+cp -R .wrangler/site/blog "$folder/"
 wait_for() {
   for ((i=0; i<240; i++)); do
     [[ -f "$folder/$1" ]] && return 0

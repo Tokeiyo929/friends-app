@@ -87,16 +87,15 @@ private struct ProductSection: View {
 
 private struct ProductOverview: View {
     let product: Product
+    @Environment(API.self) private var api
     @State private var selected: Product.Screenshot?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if let icon = ServiceURL.asset(product.icon) {
-                    AsyncImage(url: icon) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Color.secondary.opacity(0.1) }
-                    .frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
+                    BlogImage(provider: BlogImages(session: api.session), url: icon)
+                        .frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
                 }
                 Text(product.displayName).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -116,13 +115,12 @@ private struct ProductOverview: View {
                     LazyHStack(spacing: 9) {
                         ForEach(images) { shot in
                             Button { selected = shot } label: {
-                                AsyncImage(url: ServiceURL.asset(shot.preview ?? shot.src)) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    Color.secondary.opacity(0.1).overlay { Image(systemName: "photo") }
-                                }
-                                .frame(width: min(255, max(78, 172 * CGFloat(shot.width ?? 1) / CGFloat(max(shot.height ?? 2, 1)))), height: 172)
-                                .clipShape(.rect(cornerRadius: 10))
+                                BlogImage(provider: BlogImages(session: api.session),
+                                          url: ServiceURL.asset(shot.preview ?? shot.src),
+                                          fallback: ServiceURL.asset(shot.src))
+                                    .frame(width: shot.previewWidth, height: 172)
+                                    .background(.quaternary)
+                                    .clipShape(.rect(cornerRadius: 10))
                             }
                             .accessibilityLabel(shot.alt ?? "查看截图")
                         }
@@ -165,7 +163,14 @@ private struct ProductOverview: View {
     }
 }
 
+private extension Product.Screenshot {
+    var previewWidth: CGFloat {
+        min(255, max(78, 172 * CGFloat(width ?? 1) / CGFloat(max(height ?? 2, 1))))
+    }
+}
+
 private struct Gallery: View {
+    @Environment(API.self) private var api
     let images: [Product.Screenshot]
     @State var selection: String
     @Environment(\.dismiss) private var dismiss
@@ -175,11 +180,7 @@ private struct Gallery: View {
             TabView(selection: $selection) {
                 ForEach(images) { shot in
                     VStack(spacing: 12) {
-                        AsyncImage(url: ServiceURL.asset(shot.src)) { phase in
-                            if let image = phase.image { image.resizable().scaledToFit() }
-                            else if phase.error != nil { Text("截图加载失败") }
-                            else { ProgressView() }
-                        }
+                        BlogImage(provider: BlogImages(session: api.session), url: ServiceURL.asset(shot.src))
                         if let alt = shot.alt { Text(alt).font(.footnote).padding(.horizontal) }
                     }.padding(.bottom, 52).tag(shot.id)
                 }
@@ -280,6 +281,7 @@ private struct BlogImages: ImageProvider, InlineImageProvider {
 private struct BlogImage: View {
     let provider: BlogImages
     let url: URL?
+    var fallback: URL? = nil
     @State private var image: Image?
 
     var body: some View {
@@ -287,7 +289,11 @@ private struct BlogImage: View {
             if let image { image.resizable().scaledToFit() }
             else { Image(systemName: "photo").foregroundStyle(.secondary) }
         }.task(id: url) {
+            image = nil
             if let url { image = try? await provider.image(with: url, label: "") }
+            if image == nil, let fallback, fallback != url, !Task.isCancelled {
+                image = try? await provider.image(with: fallback, label: "")
+            }
         }
     }
 }

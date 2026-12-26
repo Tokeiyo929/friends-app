@@ -78,15 +78,14 @@ test("履历拒绝非法日期、倒序、空白名称和未知类型", async ()
   }
 });
 
-test("履历增改删、兼容部分更新和混合精度日期", async () => {
+test("履历增改删、完整表单校验和混合精度日期", async () => {
   const body = { kind: "work", start_date: "2024-02-29", end_date: "2024", title: " A " };
   const { entry } = await call("/api/resume", "POST", body);
   assert.equal(entry.title, "A");
   const path = "/api/resume/" + entry.id;
-  assert.equal((await call(path, "PATCH", { title: " " })).status, 400);
-  assert.equal((await call(path, "PATCH", { start_date: "2025" })).status, 400);
-  assert.equal((await call(path, "PATCH", { end_date: "2024-01" })).status, 400);
-  assert.equal((await call(path, "PATCH", { end_date: "2024-02" })).entry.title, "A");
+  assert.equal((await call(path, "PATCH", { title: "B" })).status, 404);
+  assert.equal((await call(path, "PUT", { title: "B" })).status, 400);
+  assert.equal((await call(path, "PUT", { ...body, end_date: "2024-01" })).status, 400);
   const result = await call(path, "PUT", { ...body, title: "B", end_date: "" });
   assert.equal(result.entry.end_date, null);
   assert.equal((await call("/api/resume")).resume[0].title, "B");
@@ -94,14 +93,16 @@ test("履历增改删、兼容部分更新和混合精度日期", async () => {
   assert.equal((await call(path, "DELETE")).status, 404);
 });
 
-test("公开博客不依赖私有配置，坏目录不缓存，正文去头并缓存", async (t) => {
-  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ posts: [{ id: 1, title: "A" }] }));
-  fetch.mock.mockImplementationOnce(async () => new Response("bad"));
-  const get = (path) => call("/blog/api/" + path, "GET", undefined, "", {});
-  assert.equal((await get("posts")).status, 502);
-  assert.equal((await get("posts")).posts[0].title, "A");
-  fetch.mock.mockImplementation(async () => new Response("---\r\ntitle: A\r\n---\r\nHello"));
-  assert.equal((await get("post/1")).markdown, "Hello");
-  assert.equal((await get("post/1")).markdown, "Hello");
-  assert.equal(fetch.mock.callCount(), 3);
+test("iOS 编辑履历用 PUT，切回至今时省略 end_date 仍会清空旧日期", async () => {
+  const form = { id: 0, kind: "work", start_date: "2024-02", title: "公司", subtitle: "开发", detail: "" };
+  const { entry } = await call("/api/resume", "POST", { ...form, end_date: "2025" });
+  assert.equal(entry.end_date, "2025");
+  const path = "/api/resume/" + entry.id;
+  const edit = { ...form, id: entry.id, title: "新公司" };
+  const result = await call(path, "PUT", edit);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.entry, { ...edit, end_date: null });
+  assert.deepEqual((await call("/api/resume")).resume.find(row => row.id === entry.id), result.entry);
+  assert.equal((await call(path, "DELETE")).ok, true);
+  assert.equal((await call(path, "PUT", edit)).status, 404);
 });

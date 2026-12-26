@@ -7,7 +7,7 @@ import { error, json, notFound, readBody } from "./http.js";
 export async function handle(request, env, connect = neon) {
   const { pathname } = new URL(request.url);
   const { method } = request;
-  if (pathname.startsWith("/blog/")) return blog(pathname, method);
+  if (pathname === "/blog" || pathname.startsWith("/blog/")) return blog(request, env.ASSETS);
   if (pathname === "/" || pathname === "/index.html") return new Response("friends-app API");
   if (!pathname.startsWith("/api/")) return notFound();
 

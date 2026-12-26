@@ -69,7 +69,6 @@ final class API {
     private struct Detail: Decodable { let friend: Friend }
     private struct Resume: Decodable { let resume: [Entry] }
     private struct Saved: Decodable { let entry: Entry }
-    private struct Article: Decodable { let markdown: String }
 
     private func request<T: Decodable>(_ type: T.Type, _ path: String, method: String = "GET",
                                        body: Data? = nil) async throws -> T {
@@ -156,10 +155,17 @@ final class API {
     }
 
     func catalog() async throws -> BlogCatalog {
-        try await request(BlogCatalog.self, "blog/api/posts")
+        try await request(BlogCatalog.self, "blog/catalog.json")
     }
 
     func article(_ id: Int) async throws -> String {
-        try await request(Article.self, "blog/api/post/\(id)").markdown
+        let url = ServiceURL.blog.appendingPathComponent("post\(id).md")
+        let (data, response) = try await session.data(from: url, delegate: NoRedirect())
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let text = String(data: data, encoding: .utf8), !text.trimmed.isEmpty else {
+            throw ServiceError(error: "文档加载失败，请刷新目录后重试")
+        }
+        return text
     }
 }

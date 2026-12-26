@@ -4,6 +4,15 @@
   "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "build": {
+    "command": "node scripts/build-blog.mjs",
+    "watch_dir": "blog"
+  },
+  "assets": {
+    "directory": "./.wrangler/site",
+    "binding": "ASSETS",
+    "html_handling": "none"
+  },
   "routes": [
     { "pattern": "friends.tuqingyu.xyz", "custom_domain": true }
   ]

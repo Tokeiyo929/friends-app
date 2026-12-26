@@ -170,11 +170,10 @@ struct Product: Decodable, Identifiable {
 
 struct BlogCatalog: Decodable {
     let posts: [Post]
-    let products: [Product]?
+    let products: [Product]
 
     var groups: [PostGroup] {
         let byID = Dictionary(posts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let products = products ?? []
         var groups = products.map { product in
             PostGroup(product: product, posts: product.postIds.compactMap { byID[$0] })
         }

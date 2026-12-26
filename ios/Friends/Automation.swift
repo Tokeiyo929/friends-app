@@ -67,8 +67,8 @@ enum Automation {
         route.tab = .blog
         try await capture("posts")
         let catalog = try await api.catalog()
-        if let group = catalog.groups.first, let first = group.posts.first {
-            route.articles = [Reading(post: first, scope: group.posts, product: group.title)]
+        if let group = catalog.groups.first(where: { !$0.posts.isEmpty }), let first = group.posts.first {
+            route.articles = [Reading(post: first, scope: group.posts, product: group.product?.displayName)]
         }
         try await capture("article")
     }
@@ -89,8 +89,12 @@ enum Automation {
         try check(contacts.value?.first?.id == 1, "contacts")
         try check(try await api.friend(1).region == "福建 · 福州", "region")
         let catalog = try await api.catalog()
-        try check(catalog.posts.count == 4 && catalog.groups.first?.posts.count == 2, "public catalog")
-        try check(try await api.article(1).contains("swift"), "article")
+        let ids = catalog.groups.flatMap(\.posts).map(\.id).sorted()
+        try check(!ids.isEmpty && ids == catalog.posts.map(\.id).sorted(), "public catalog")
+        for post in catalog.posts {
+            let text = try await api.article(post.id)
+            try check(!text.hasPrefix("---\n") && !ArticleSection.split(text).isEmpty, "article \(post.id)")
+        }
         do {
             _ = try await api.friend(2)
             throw URLError(.badServerResponse)

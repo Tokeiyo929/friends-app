@@ -1,0 +1,111 @@
+{
+    "products": [
+        {
+            "name": "兽人",
+            "start": "2026-12",
+            "tags": ["googleplay:1"],
+            "link": "https://play.google.com/store/apps/details?id=com.HordeGates.rush",
+            "intro": "兽人题材塔防，以 Horde Gates 上架 Google Play。手记覆盖兑换码发放、独立 Firebase 云档与埋点项目隔离、隐私政策与删号页这类上架链路。",
+            "images": [
+                {"src": "assets/products/hordegates/combat.png", "width": 466, "height": 932, "alt": "蛇形防线推进：战士与法师出兵清怪，军队面板显示攻速与伤害"},
+                {"src": "assets/products/hordegates/village.png", "width": 466, "height": 932, "alt": "村庄经营：村公所产出金币，波次进攻内城"},
+                {"src": "assets/products/hordegates/towers.png", "width": 466, "height": 932, "alt": "防御塔军械库：弓箭塔、榴炮、投石器与火箭架按召唤数升星"},
+                {"src": "assets/products/hordegates/heroes.png", "width": 466, "height": 932, "alt": "英雄军械库：上阵英雄与召唤升星，军队加成汇总"},
+                {"src": "assets/products/hordegates/rebirth.png", "width": 466, "height": 932, "alt": "转生：皇冠兑换单位字段、现金倍率与离线收益"},
+                {"src": "assets/products/hordegates/bundle.png", "width": 466, "height": 932, "alt": "防御塔礼包：稀有加特林塔、宝石与落币"},
+                {"src": "assets/products/hordegates/language.png", "width": 466, "height": 932, "alt": "多语言：界面十四种语言切换"}
+            ]
+        },
+        {
+            "name": "地球防卫队",
+            "start": "2026-10",
+            "aliases": ["最强斗士"],
+            "tags": ["wechat:1", "douyin:1", "googleplay:1"],
+            "link": "https://play.google.com/store/apps/details?id=com.IdleDuckGunner.cusky",
+            "icon": "assets/products/earthdefensesquad/icon.png",
+            "qr": "assets/products/earthdefensesquad/wxacode.jpg",
+            "intro": "放置挂机向的小游戏，围绕存钱罐与离线收益做留存和召回。抖音端接了推荐流直玩，微信端接了订阅消息提醒与云存档，分享领奖的存档合并也在这一版打磨成型。",
+            "images": [
+                {"src": "assets/products/earthdefensesquad/combat.png", "width": 540, "height": 960, "preview": "assets/products/earthdefensesquad/combat.webp", "alt": "关卡战斗：陨石雨中输出与数值暴涨"},
+                {"src": "assets/products/earthdefensesquad/wave.png", "width": 166, "height": 296, "alt": "波次迎击：沙滩防线阻挡蛇形敌群"},
+                {"src": "assets/products/earthdefensesquad/weapons.png", "width": 166, "height": 296, "alt": "武器库：上阵武器卡片"}
+            ]
+        },
+        {
+            "name": "厨房大逃亡",
+            "start": "2026-10",
+            "tags": [],
+            "images": [
+                {"src": "assets/products/tangbing/main.png", "width": 513, "height": 931, "preview": "assets/products/tangbing/main.webp", "alt": "主界面：糖饼产量与伙计制作推进"},
+                {"src": "assets/products/tangbing/pond.png", "width": 513, "height": 931, "preview": "assets/products/tangbing/pond.webp", "alt": "神秘的荷塘：收集金银铲头兑换翡翠"},
+                {"src": "assets/products/tangbing/rebirth.png", "width": 513, "height": 931, "preview": "assets/products/tangbing/rebirth.webp", "alt": "转世：进度初始化换时间水晶，翡翠强化保留"},
+                {"src": "assets/products/tangbing/powersave.png", "width": 513, "height": 931, "preview": "assets/products/tangbing/powersave.webp", "alt": "节电模式：守夜省电，剩余敌人与当日资源预览"},
+                {"src": "assets/products/tangbing/story.png", "width": 513, "height": 931, "preview": "assets/products/tangbing/story.webp", "alt": "故事回放：糖饼大师掌柜的剧情解锁"}
+            ],
+            "intro": "从 APK 恢复的 Unity 2021.3.45f2 工程（tangbing_u3d）。博客手记记录恢复后的工程化改造：Resources 清零、Frame 按归属分包，以及建包、加载与目录校验的配套链路。"
+        },
+        {
+            "name": "猫骑士",
+            "start": "2026-11",
+            "tags": ["googleplay:0"],
+            "intro": "从 Laya 迁到 Unity UGUI 的战场类游戏，以 WebGL 包发布。手记集中在迁移后的层序恢复、纹理格式实测与弹窗遮罩这类渲染细节。",
+            "images": [
+                {"src": "assets/products/catknight/combat.png", "width": 466, "height": 932, "preview": "assets/products/catknight/combat.webp", "alt": "战斗推进：骑乘冲锋迎击敌人，底部装备栏选武器"},
+                {"src": "assets/products/catknight/skill.png", "width": 466, "height": 932, "preview": "assets/products/catknight/skill.webp", "alt": "突突神技：战斗内三选一增益"},
+                {"src": "assets/products/catknight/fund.png", "width": 466, "height": 932, "preview": "assets/products/catknight/fund.webp", "alt": "大关成长基金：通关里程碑免费与基金奖励"},
+                {"src": "assets/products/catknight/vip.png", "width": 466, "height": 932, "preview": "assets/products/catknight/vip.webp", "alt": "VIP 特权：宝物行会兑换次数与 VIP 奖励"},
+                {"src": "assets/products/catknight/progress.png", "width": 466, "height": 932, "preview": "assets/products/catknight/progress.webp", "alt": "VIP 进度：登录任务广告活跃与强敌战斗"}
+            ]
+        },
+        {
+            "name": "炮塔大作战",
+            "start": "2026-05",
+            "tags": ["douyin:1", "wechat:1"],
+            "douyin_qr": "assets/products/towercar/douyicode.png",
+            "intro": "炮塔类小游戏，开启抖音官方 iOS 高性能模式。手记覆盖多层血条、图标缩放、死亡结算等战斗表现，以及构建产物与 CI 的工程链路。",
+            "images": [
+                {"src": "assets/products/towercar/stage.png", "width": 415, "height": 736, "preview": "assets/products/towercar/stage.webp", "alt": "关卡选择：1-雪域防线"},
+                {"src": "assets/products/towercar/combat.png", "width": 415, "height": 736, "preview": "assets/products/towercar/combat.webp", "alt": "战斗表现：战车推进与底部血条"},
+                {"src": "assets/products/towercar/powerup.png", "width": 415, "height": 736, "preview": "assets/products/towercar/powerup.webp", "alt": "强化火力：战斗内三选一词条"},
+                {"src": "assets/products/towercar/upgrade.png", "width": 415, "height": 736, "preview": "assets/products/towercar/upgrade.webp", "alt": "升级：攻击、血量与暴击伤害"},
+                {"src": "assets/products/towercar/weapons.png", "width": 415, "height": 736, "preview": "assets/products/towercar/weapons.webp", "alt": "武器：上阵武器与未拥有列表"},
+                {"src": "assets/products/towercar/tech.png", "width": 415, "height": 736, "preview": "assets/products/towercar/tech.webp", "alt": "科技：未解锁的科技树"},
+                {"src": "assets/products/towercar/shop.png", "width": 415, "height": 736, "preview": "assets/products/towercar/shop.webp", "alt": "商店：每日购物与免费钻石"}
+            ]
+        },
+        {
+            "name": "rungoddness",
+            "start": "2025-10",
+            "title": "Run! Goddess",
+            "tags": ["googleplay:1"],
+            "link": "https://play.google.com/store/apps/details?id=com.topgamesinc.rg",
+            "icon": "assets/products/rungoddness/icon.jpg",
+            "images": [
+                {"src": "assets/products/rungoddness/cover.jpg", "width": 526, "height": 296, "alt": "主视觉：主角在城市赛道奔跑射击"},
+                {"src": "assets/products/rungoddness/choose.jpg", "width": 526, "height": 296, "alt": "跑酷对战：选择加减数值清灭追兵"},
+                {"src": "assets/products/rungoddness/reward.jpg", "width": 526, "height": 296, "alt": "3200 连抽奖励：战车推进关卡"},
+                {"src": "assets/products/rungoddness/collect.jpg", "width": 526, "height": 296, "alt": "SSR 角色收集卡牌墙"}
+            ],
+            "intro": "跑酷战斗向的放置手游：主角沿城市赛道奔跑射击，沿途选择加减数值的增益清灭追兵，收集 SSR 角色并驱动战车推进关卡。",
+            "note": "博客手记为该项目的团队工程规范与组件使用文档：热更代码分组、UI 搭建流程、Spine 动画导出、图文混排与 UIParticle 等使用标准。"
+        },
+        {
+            "name": "Wonder Drill",
+            "start": "2026-12",
+            "tags": ["googleplay:0"],
+            "images": [
+                {"src": "assets/products/wonderdrill/minemap.png", "width": 466, "height": 932, "preview": "assets/products/wonderdrill/minemap.webp", "alt": "矿洞地图：挖掘进度与矿层深度标记"},
+                {"src": "assets/products/wonderdrill/digging.png", "width": 466, "height": 932, "preview": "assets/products/wonderdrill/digging.webp", "alt": "钻探：钻头沿沙层向下挖掘，深度标尺逐米推进"},
+                {"src": "assets/products/wonderdrill/upgrade.png", "width": 466, "height": 932, "preview": "assets/products/wonderdrill/upgrade.webp", "alt": "矿山升级：电池、钻头与转向三项强化"}
+            ],
+            "intro": "休闲挖掘类手游（com.abstratum.drill，Unity IL2CPP 构建）。博客手记是对其安卓包的静态还原：C# 全部编成了机器码，靠脚本流水线把方法入口、玩法配置和着色器从二进制里还原出来，终版数据能逐字节接续原版玩家存档。",
+            "note": "手记为对第三方游戏的逆向研究：IL2CPP 静态还原流水线的脚本与产出，不涉及该游戏的开发。"
+        },
+        {
+            "name": "MyFood",
+            "start": "2026-09",
+            "tags": [],
+            "intro": "iOS 记食品应用（SwiftUI），要求全功能离线可用：磁盘缓存、离线写操作队列、恢复联网后按 client_key 幂等重放同步，服务端为 Cloudflare Worker（Neon 存储 + 对象存储签名直传）。手记覆盖写队列与三方对比同步的设计与三处崩溃修复。"
+        }
+    ]
+}

@@ -225,8 +225,13 @@ struct ArticleSection: Identifiable {
     }
 
     // 只在代码围栏外的标题处分段，目录跳转用行号区分同名章节。
-    static func split(_ source: String) -> [Self] {
-        let lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+    static func split(_ source: String, pageTitle: String? = nil) -> [Self] {
+        var lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        // 部分导入的文章首行包含与目录完全相同的标题。
+        if let pageTitle, let first = lines.first?.trimmed,
+           first == pageTitle || first == "# " + pageTitle {
+            lines[0] = ""
+        }
         var sections: [Self] = []
         var start = 0
         var title: String?

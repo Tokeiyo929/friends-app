@@ -11,8 +11,17 @@ struct CodeColors: CodeSyntaxHighlighter {
         for match in Self.tokens.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
             guard let range = Range(match.range, in: code),
                   let slice = Range(range, in: result) else { continue }
-            let color: Color = match.range(at: 1).location != NSNotFound ? .secondary :
-                (match.range(at: 2).location != NSNotFound ? .red : .purple)
+            let color: Color
+            if match.range(at: 1).location != NSNotFound {
+                color = .secondary
+            } else if match.range(at: 2).location != NSNotFound {
+                let key = code[range.upperBound...].drop(while: { $0.isWhitespace }).first == ":"
+                color = key ? .indigo : Color(uiColor: .init { traits in
+                    traits.userInterfaceStyle == .dark ? .systemMint : UIColor(red: 0, green: 0.4, blue: 0.36, alpha: 1)
+                })
+            } else {
+                color = .purple
+            }
             result[slice].foregroundColor = color
         }
         return Text(result)
@@ -67,8 +76,9 @@ extension Theme {
                         if cell.row == 0 { FontWeight(.semibold) }
                     }
                     .relativeLineSpacing(.em(0.25))
-                    .frame(minWidth: size * 4.6, maxWidth: size * 11.5, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    // 先给文本确定的换行宽度，再让 Grid 测量每一行的实际高度。
+                    .frame(width: size * (cell.column == 0 ? 5.1 : 11), alignment: .leading)
                     .padding(.horizontal, 12).padding(.vertical, 10)
             }
     }
@@ -115,10 +125,24 @@ private struct CodePanel: View {
     let block: CodeBlockConfiguration
     @State private var copied = false
 
+    private var language: String {
+        let key = block.language?.lowercased().trimmed ?? ""
+        switch key {
+        case "csharp", "cs": return "C#"
+        case "js", "javascript": return "JavaScript"
+        case "ts", "typescript": return "TypeScript"
+        case "powershell": return "PowerShell"
+        case "python", "java", "kotlin", "swift", "bash": return key.capitalized
+        case "text": return "纯文本"
+        case "": return "代码"
+        default: return key.uppercased()
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(block.language?.uppercased() ?? "代码")
+                Text(language)
                     .font(.caption.monospaced().weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button {

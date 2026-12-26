@@ -25,7 +25,13 @@ xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Frie
 bash tests/run_simulator_tests.sh "$UDID"
 ```
 
-Debug 参数 `-autoTest` 验证会话失效、过期请求、坏响应、履历增删改及每篇博客的读取和分段，`-autoSmoke` 使用真实导航打开各页。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 9 张截图，注意长名称、空头像、日期、表单和代码块。Release 不编入测试入口。
+Debug 参数 `-autoTest` 验证会话失效、过期请求、坏响应、履历增删改及每篇博客的读取和分段，`-autoSmoke` 使用真实导航打开各页。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 11 张截图，特别留意 `article.png` 的正文和表格、`code.png` 的代码块及 `contents.png` 的当前章节。Release 不编入测试入口。
+
+### 原生文章阅读页
+
+阅读页使用 SwiftUI 和 MarkdownUI。标题、段落与引用的间距以 [MarkdownUI 的 DocC 主题](https://github.com/gonzalezreal/swift-markdown-ui/blob/5f613358148239d0292c0cef674a3c2314737f9e/Sources/MarkdownUI/Theme/Theme%2BDocC.swift) 为起点，按中文正文调整。表格独立横滑和代码复制参考 [VitePress 的文档样式](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/styles/components/vp-doc.css)，章节跳转与翻页参考其[移动端目录](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/components/VPLocalNavOutlineDropdown.vue)和[页尾导航](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/components/VPDocFooter.vue)。
+
+在右上角的阅读选项中调整正文字号或分享原文。字号选择保存在本机，随系统动态字体缩放。点按正文配图打开全屏预览，支持双击和双指缩放。
 
 ## 博客与技术文档
 

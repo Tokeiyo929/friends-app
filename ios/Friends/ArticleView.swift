@@ -12,8 +12,8 @@ private struct Document {
     let parts: [Part]
     let minutes: Int
 
-    init(_ source: String) {
-        parts = ArticleSection.split(source).map { section in
+    init(_ source: String, title: String) {
+        parts = ArticleSection.split(source, pageTitle: title).map { section in
             Part(id: section.id, title: section.title.map { MarkdownContent($0).renderPlainText() },
                  level: section.level, content: MarkdownContent(section.markdown))
         }
@@ -28,17 +28,26 @@ struct ArticleView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var article = Resource<Document>()
     @State private var showingContents = false
-    @State private var current = -1
+    @State private var position = ReaderPosition()
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
     @AppStorage("articleTextSize") private var textSize = 0
     private var post: Post { reading.post }
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                if let document = article.value {
-                    page(document)
-                        .ready("article")
+            GeometryReader { viewport in
+                ScrollView {
+                    if let document = article.value {
+                        page(document)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("reader")) } action: { rect in
+                                let distance = rect.height - viewport.size.height
+                                position.fraction = distance > 0 ? min(1, max(0, -rect.minY / distance)) : 0
+                            }
+                            .ready("article")
+                    }
+                }
+                .overlay(alignment: .top) {
+                    ProgressLine(position: position, width: viewport.size.width)
                 }
             }
             .coordinateSpace(name: "reader")
@@ -52,22 +61,9 @@ struct ArticleView: View {
                 if route.readerStep == .contents { showingContents = true }
             }
             #endif
-            .overlayPreferenceValue(PagePosition.self) { bounds in
-                GeometryReader { viewport in
-                    let distance = bounds.height - viewport.size.height
-                    let fraction = distance > 0 ? min(1, max(0, -bounds.minY / distance)) : 0
-                    Rectangle().fill(.tint)
-                        .frame(width: viewport.size.width * fraction, height: 2)
-                        .accessibilityHidden(true)
-                }.allowsHitTesting(false)
-            }
-            .onPreferenceChange(ChapterPositions.self) { offsets in
-                let active = offsets.filter { $0.value <= 24 }.keys.max() ?? -1
-                if current != active { current = active }
-            }
             .sheet(isPresented: $showingContents) {
                 if let document = article.value {
-                    ContentsSheet(document: document, current: current) { id in
+                    ContentsSheet(document: document, current: position.passed.max() ?? -1) { id in
                         showingContents = false
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
                             proxy.scrollTo(id, anchor: .top)
@@ -97,7 +93,7 @@ struct ArticleView: View {
         .navigationTitle(reading.product ?? post.project ?? "技术文档")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .loading(article) { Document(try await api.article(post.id)) }
+        .loading(article) { Document(try await api.article(post.id), title: post.title) }
     }
 
     private func page(_ document: Document) -> some View {
@@ -126,13 +122,12 @@ struct ArticleView: View {
                     .markdownCodeSyntaxHighlighter(CodeColors())
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, part.title == nil ? 20 : (part.level == 3 ? 22 : 30))
-                    .background {
-                        if part.title != nil {
-                            GeometryReader { geometry in
-                                Color.clear.preference(key: ChapterPositions.self,
-                                    value: [part.id: geometry.frame(in: .named("reader")).minY])
-                            }
-                        }
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        geometry.frame(in: .named("reader")).minY <= 50
+                    } action: { passed in
+                        guard part.title != nil else { return }
+                        if passed { position.passed.insert(part.id) }
+                        else { position.passed.remove(part.id) }
                     }
                     .id(part.id)
             }
@@ -144,11 +139,6 @@ struct ArticleView: View {
         .textSelection(.enabled)
         .frame(maxWidth: 680, alignment: .leading)
         .padding(.horizontal, 20).padding(.bottom, 30)
-        .background {
-            GeometryReader { geometry in
-                Color.clear.preference(key: PagePosition.self, value: geometry.frame(in: .named("reader")))
-            }
-        }
     }
 
     @ViewBuilder private func adjacent(_ offset: Int, _ title: String) -> some View {
@@ -168,15 +158,22 @@ struct ArticleView: View {
     }
 }
 
-private struct PagePosition: PreferenceKey {
-    static let defaultValue = CGRect.zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
+// 只让进度条随滚动刷新，避免整篇 Markdown 每帧重新布局。
+@Observable private final class ReaderPosition {
+    var fraction: CGFloat = 0
+    var passed: Set<Int> = []
 }
 
-private struct ChapterPositions: PreferenceKey {
-    static let defaultValue: [Int: CGFloat] = [:]
-    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+private struct ProgressLine: View {
+    let position: ReaderPosition
+    let width: CGFloat
+
+    var body: some View {
+        Rectangle().fill(Color.accentColor)
+            .frame(width: width * position.fraction, height: 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

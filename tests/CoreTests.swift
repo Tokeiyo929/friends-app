@@ -51,6 +51,10 @@ enum CoreTests {
         precondition(sections.map(\.level) == [0, 2, 2])
         let fenced = ArticleSection.split("# 引言\r\n```csharp\r\n## 示例\r\n```\r\n### 尾声")
         precondition(fenced.map(\.level) == [1, 3])
+        for first in ["游戏开发", "# 游戏开发"] {
+            let parts = ArticleSection.split(first + "\n正文\n## 游戏开发", pageTitle: "游戏开发")
+            precondition(parts.first?.markdown == "正文" && parts.last?.title == "游戏开发")
+        }
         precondition(ArticleSection.readingMinutes("Unity 2022 游戏") == 1)
         precondition(ArticleSection.readingMinutes(String(repeating: "画", count: 400) + " GPU") == 2)
         print("Blog catalog, search, links, reading scope and outline OK")

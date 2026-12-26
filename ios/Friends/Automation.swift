@@ -97,7 +97,7 @@ enum Automation {
         try check(!ids.isEmpty && ids == catalog.posts.map(\.id).sorted(), "public catalog")
         for post in catalog.posts {
             let text = try await api.article(post.id)
-            try check(!text.hasPrefix("---\n") && !ArticleSection.split(text).isEmpty, "article \(post.id)")
+            try check(!text.hasPrefix("---\n") && !ArticleSection.split(text, pageTitle: post.title).isEmpty, "article \(post.id)")
         }
         do {
             _ = try await api.friend(2)

@@ -369,7 +369,7 @@ class BrowserTests(unittest.TestCase):
         expect(page.locator('code.language-java .keyword').first).to_have_text('public')
         expect(page.locator('code.language-csharp .keyword').first).to_have_text('public')
         expect(page.locator('.post-nav')).to_be_visible()
-        expect(page.locator('.side-back')).to_have_attribute('href', self.url + 'index.html#post-33')
+        expect(page.locator('.side-back')).to_have_js_property('href', self.url + 'index.html#post-33')
 
     def test_missing_annotations_does_not_block_reading_or_copy(self):
         page = self.page

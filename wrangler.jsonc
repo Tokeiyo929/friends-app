@@ -6,7 +6,7 @@
   "workers_dev": true,
   "build": {
     "command": "node scripts/build-blog.mjs",
-    "watch_dir": "blog"
+    "watch_dir": ["blog", "src", "scripts/build-blog.mjs"]
   },
   "assets": {
     "directory": "./.wrangler/site",

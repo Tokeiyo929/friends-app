@@ -8,7 +8,6 @@ const content = document.querySelector('#markdown-content');
 const retry = document.querySelector('#retry-load');
 const mdFile = document.body.dataset.markdown;
 const id = Number(mdFile.match(/^post(\d+)\.md$/)?.[1]);
-document.querySelector('.side-back').href = new URL('index.html#post-' + id, document.baseURI);
 
 async function addPostNav() {
     const { posts, product } = await readingList(id);

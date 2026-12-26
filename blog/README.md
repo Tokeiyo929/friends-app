@@ -1,14 +1,14 @@
 # 技术博客
 
-静态站点，公开地址为 [friends.tuqingyu.xyz/blog/](https://friends.tuqingyu.xyz/blog/)。浏览器读取同目录下的 Markdown，部署时无需 Node.js 或构建服务。
+静态站点，公开地址为 [friends.tuqingyu.xyz/blog/](https://friends.tuqingyu.xyz/blog/)。网站和原生 App 由同一个 Worker 提供内容。在仓库根目录执行 `npm run deploy` 发布。以下博客命令均在 `blog/` 目录执行。
 
 ## 本地预览
 
-在仓库根目录运行 `python run_server.py`，访问 [本地首页](http://127.0.0.1:8000/) 或 [模拟 Pages 子路径](http://127.0.0.1:8000/blog/)。直接双击 HTML 时浏览器会限制模块和 Markdown 请求。预览服务会为不存在的页面返回站点的 404 页面。若更改部署子路径，同步调整 `404.html` 的 `base` 和 `run_server.py` 的路径映射。
+运行 `python run_server.py`，访问 [本地首页](http://127.0.0.1:8000/) 或 [模拟线上子路径](http://127.0.0.1:8000/blog/)。直接双击 HTML 时浏览器会限制模块和 Markdown 请求。预览服务会为不存在的页面返回站点的 404 页面。若更改部署子路径，同步调整 `404.html` 的 `base` 和 `run_server.py` 的路径映射。
 
 首页按立项月份倒序展示产品。顶部「产品目录」可跳转到对应卡片。产品名 `name` 和可选的 `aliases` 需全局唯一，用来匹配文章的 `project`。匹配不到的文章列在「其他手记」。产品配置不可用时首页仍展示全部手记，重试只补载失败的配置。
 
-从相关手记打开文章时，网址的 `product` 参数限定上下篇范围，返回时定位到对应手记。直接打开文章或从 RSS 阅读时，按全站文章顺序翻页。已下线的归档搜索参数 `q` 不再参与导航。旧版 `products.html#post-N` 链接会保留锚点并跳转到首页。
+从相关手记打开文章时，网址的 `product` 参数限定上下篇范围，返回时定位到对应手记。直接打开文章或从 RSS 阅读时，按全站文章顺序翻页。
 
 点击产品截图可放大，左右键或单指横划翻页，Esc 关闭。平台标签沿用 `平台:状态` 格式，例如 `googleplay:1` 表示已上架，`googleplay:0` 表示计划上架。
 
@@ -16,7 +16,7 @@
 
 ## 文章管理
 
-建议使用 Python 3.11 或更高版本。本地预览只需标准库；发布需要 markdown 包（`python -m pip install markdown`），用于把 Markdown 转成 RSS 全文订阅的 HTML 正文。
+建议使用 Python 3.11 或更高版本。本地预览只需标准库；发布需要 markdown 包（`python -m pip install -r requirements.txt`），用于把 Markdown 转成 RSS 全文订阅的 HTML 正文。
 
 | 操作 | 命令 |
 | --- | --- |
@@ -31,7 +31,7 @@
 - 新稿可在开头的两行 `---` 之间填写单行字段 `title`、`date`（YYYY-MM-DD）、`category`、`project`、`cover_image`。已填写字段优先于目录。未填写时沿用现有目录，新稿默认使用开头的一级标题或文件名、当天日期和首张图片。
 - `posts-config.json` 保存文章列表元数据（编号、标题、日期、分类、项目、封面）。站内跳转按编号在当前目录解析，兼容本地和子路径部署。保留该文件的备份，旧文章的项目和分类可能只保存在目录中。
 - 修改 `products.json` 的 `name`、`title` 或 `aliases` 后运行 `--rebuild`，同步文章目录中的 `projects` 索引。产品介绍可直接修改。
-- 图集的 `src` 指向原图，`width`、`height` 填原图尺寸。大图可加 `preview` 指向同目录的独立 WebP 文件。首次运行 `python -m pip install Pillow`，新增或替换这类截图后在仓库根目录执行 `python -m publishing.gallery`，一起提交图片和配置。普通预览和发文无需 Pillow。
+- 图集的 `src` 指向原图，`width`、`height` 填原图尺寸。大图可加 `preview` 指向同目录的独立 WebP 文件。首次运行 `python -m pip install Pillow`，新增或替换这类截图后执行 `python -m publishing.gallery`，一起提交图片和配置。普通预览和发文无需 Pillow。
 - 删除文章会记录已删除的最大编号 `last_id`，新稿自动编号时跳过这些旧地址。手工指定 `postN.md` 仍会使用该编号。
 - 重建会检查缺失正文、重复编号和日期格式。校验失败时先修复报错，避免手工删除目录记录。部署时一并提交 Markdown、生成的 HTML、目录和引用的图片。
 - 可将 `BLOG_PUSH_SCRIPT` 设为本机 Node.js 同步脚本路径。单篇发布或菜单同步后会运行它，默认关闭。命令行 `--rebuild` 只生成本地文件。

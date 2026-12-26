@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/**'
       - 'test/**'
+      - 'blog/**'
+      - 'scripts/build-blog.mjs'
       - 'package*.json'
       - 'wrangler.jsonc'
       - '.github/workflows/check-worker.yml'
@@ -24,5 +26,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r blog/requirements.txt
+      - run: python -m unittest discover -s tests -v
+        working-directory: blog
       - run: npm test
       - run: npx wrangler deploy --dry-run

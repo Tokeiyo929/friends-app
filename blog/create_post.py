@@ -170,6 +170,7 @@ def render_page(post, body=None):
         description=escape(description),
         url=url,
         og_meta=og_meta,
+        post_id=post['id'],
         markdown=f"post{post['id']}.md",
     ).encode('utf-8')
 

@@ -189,6 +189,7 @@ class PublishTests(unittest.TestCase):
                     body = blog.parse_source(Path(f'post{number}.md'))[1]
                     self.assertEqual(Path(f'post{number}.html').read_text('utf-8'),
                                      blog.render_page(post, body).decode())
+                    self.assertIn(f'href="./index.html#post-{number}"', Path(f'post{number}.html').read_text('utf-8'))
                     if 'image' in post:
                         self.assertTrue(Path(post['image']).is_file())
                     self.assertNotIn('link', post)

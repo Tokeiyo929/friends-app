@@ -216,10 +216,17 @@ struct ArticleSection: Identifiable {
     let id: Int
     let title: String?
     let markdown: String
+    var level: Int { title == nil ? 0 : markdown.prefix { $0 == "#" }.count }
+
+    // 与网站相同，按中文字符和英文单词估算阅读时间。
+    static func readingMinutes(_ text: String) -> Int {
+        let count = text.matches(of: #/[\u{4e00}-\u{9fff}]|[A-Za-z0-9_]+/#).count
+        return max(1, (count + 399) / 400)
+    }
 
     // 只在代码围栏外的标题处分段，目录跳转用行号区分同名章节。
     static func split(_ source: String) -> [Self] {
-        let lines = source.components(separatedBy: "\n")
+        let lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var sections: [Self] = []
         var start = 0
         var title: String?

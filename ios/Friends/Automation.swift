@@ -34,8 +34,8 @@ enum Automation {
         throw ServiceError(error: "Timeout: \(name), visible: \(visible)")
     }
 
-    private static func capture(_ name: String) async throws {
-        try await wait(name) { visible.contains(name) }
+    private static func capture(_ name: String, waitingFor screen: String? = nil) async throws {
+        try await wait(name) { visible.contains(screen ?? name) }
         try await Task.sleep(for: .milliseconds(850))
         try name.write(to: root.appendingPathComponent("now-\(name)"), atomically: true, encoding: .utf8)
         try await wait("ack-\(name)") {
@@ -71,6 +71,10 @@ enum Automation {
             route.articles = [Reading(post: first, scope: group.posts, product: group.product?.displayName)]
         }
         try await capture("article")
+        route.readerStep = .code
+        try await capture("code", waitingFor: "article")
+        route.readerStep = .contents
+        try await capture("contents")
     }
 
     private static func regression(_ api: API) async throws {

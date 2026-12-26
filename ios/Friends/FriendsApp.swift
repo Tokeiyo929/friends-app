@@ -33,6 +33,10 @@ final class Routes {
     var tab = Tab.friends
     var contacts: [Int] = []
     var articles: [Reading] = []
+    #if DEBUG
+    enum ReaderStep { case start, code, contents }
+    var readerStep = ReaderStep.start
+    #endif
     var editor: Entry?
 }
 

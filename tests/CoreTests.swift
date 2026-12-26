@@ -48,6 +48,11 @@ enum CoreTests {
         let sections = ArticleSection.split("导语\n## 同名\n~~~\n## 代码\n~~~\n## 同名\n正文")
         precondition(sections.compactMap(\.title) == ["同名", "同名"])
         precondition(sections.map(\.id) == [0, 1, 5])
+        precondition(sections.map(\.level) == [0, 2, 2])
+        let fenced = ArticleSection.split("# 引言\r\n```csharp\r\n## 示例\r\n```\r\n### 尾声")
+        precondition(fenced.map(\.level) == [1, 3])
+        precondition(ArticleSection.readingMinutes("Unity 2022 游戏") == 1)
+        precondition(ArticleSection.readingMinutes(String(repeating: "画", count: 400) + " GPU") == 2)
         print("Blog catalog, search, links, reading scope and outline OK")
     }
 }

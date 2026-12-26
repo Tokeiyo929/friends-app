@@ -193,89 +193,23 @@ private struct Gallery: View {
     }
 }
 
-struct ArticleView: View {
-    let reading: Reading
-    @Environment(API.self) private var api
-    @Environment(Routes.self) private var route
-    @State private var article = Resource<[ArticleSection]>()
-    private var post: Post { reading.post }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                if let sections = article.value {
-                    let images = BlogImages(session: api.session)
-                    VStack(alignment: .leading, spacing: 20) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(post.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
-                            Text([reading.product ?? post.project, post.category, post.date]
-                                .compactMap { $0 }.joined(separator: "  ·  "))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }.id(-1)
-                        Divider()
-                        ForEach(sections) { section in
-                            Markdown(section.markdown, baseURL: ServiceURL.blog)
-                                .markdownTheme(.gitHub)
-                                .markdownImageProvider(images)
-                                .markdownInlineImageProvider(images)
-                                .markdownCodeSyntaxHighlighter(CodeColors())
-                                .id(section.id)
-                        }
-                        adjacent(-1, "上一篇")
-                        adjacent(1, "下一篇")
-                    }
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding()
-                    .ready("article")
-                }
-            }
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Menu("文章目录", systemImage: "list.bullet.indent") {
-                        Button("回到顶部") { withAnimation { proxy.scrollTo(-1, anchor: .top) } }
-                        ForEach(article.value ?? []) { section in
-                            if let title = section.title {
-                                Button(title) { withAnimation { proxy.scrollTo(section.id, anchor: .top) } }
-                            }
-                        }
-                    }
-                    ShareLink(item: post.source)
-                }
-            }
-        }
-        .navigationTitle(reading.product ?? post.project ?? "技术文档")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .loading(article) { ArticleSection.split(try await api.article(post.id)) }
-    }
-
-    @ViewBuilder private func adjacent(_ offset: Int, _ title: String) -> some View {
-        if let target = reading.adjacent(offset) {
-            Divider()
-            Button { route.articles = [target] } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.caption).foregroundStyle(.secondary)
-                    Text(target.post.title).font(.headline).multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-        }
-    }
-}
-
-
-private struct BlogImages: ImageProvider, InlineImageProvider {
+struct BlogImages: ImageProvider, InlineImageProvider {
     let session: URLSession
 
     func image(with url: URL, label: String) async throws -> Image {
-        guard url.scheme == "https" else { throw URLError(.unsupportedURL) }
-        let (data, _) = try await session.data(from: url)
-        guard let image = UIImage(data: data) else { throw URLError(.cannotDecodeContentData) }
-        return Image(uiImage: image)
+        Image(uiImage: try await load(url))
     }
 
-    func makeImage(url: URL?) -> some View { BlogImage(provider: self, url: url) }
+    func load(_ url: URL) async throws -> UIImage {
+        guard url.scheme == "https" else { throw URLError(.unsupportedURL) }
+        let (data, response) = try await session.data(from: url)
+        guard response.url?.scheme == "https", let image = UIImage(data: data) else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        return image
+    }
+
+    func makeImage(url: URL?) -> some View { ArticleFigure(provider: self, url: url) }
 }
 
 private struct BlogImage: View {
@@ -295,23 +229,5 @@ private struct BlogImage: View {
                 image = try? await provider.image(with: fallback, label: "")
             }
         }
-    }
-}
-
-private struct CodeColors: CodeSyntaxHighlighter {
-    private static let tokens = try! NSRegularExpression(
-        pattern: #"(//[^\n]*|/\*[\s\S]*?\*/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(func|let|var|struct|class|enum|import|return|if|else|for|in|while|async|await|throw|try|const|function|public|private|static|void|int|bool|new|def|from|using|switch|case|break|true|false|null|nil|[0-9]+)\b"#
-    )
-
-    func highlightCode(_ code: String, language: String?) -> Text {
-        var result = AttributedString(code)
-        for match in Self.tokens.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
-            guard let range = Range(match.range, in: code),
-                  let slice = Range(range, in: result) else { continue }
-            let color: Color = match.range(at: 1).location != NSNotFound ? .secondary :
-                (match.range(at: 2).location != NSNotFound ? .red : .purple)
-            result[slice].foregroundColor = color
-        }
-        return Text(result)
     }
 }

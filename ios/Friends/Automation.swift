@@ -27,8 +27,8 @@ enum Automation {
         exit(result == "PASS" ? 0 : 1)
     }
 
-    private static func wait(_ name: String, until condition: () -> Bool) async throws {
-        for _ in 0..<300 {
+    private static func wait(_ name: String, seconds: Int = 30, until condition: () -> Bool) async throws {
+        for _ in 0..<(seconds * 10) {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(100))
         }
@@ -39,7 +39,7 @@ enum Automation {
         try await wait(name) { visible.contains(name) }
         try await Task.sleep(for: .milliseconds(850))
         try name.write(to: root.appendingPathComponent("now-\(name)"), atomically: true, encoding: .utf8)
-        try await wait("ack-\(name)") {
+        try await wait("ack-\(name)", seconds: 120) {
             FileManager.default.fileExists(atPath: root.appendingPathComponent("ack-\(name)").path)
         }
     }

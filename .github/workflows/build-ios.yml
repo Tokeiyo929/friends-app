@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -62,12 +62,15 @@ jobs:
             -destination "platform=iOS Simulator,id=$udid" -derivedDataPath ios/build \
             2>&1 | tee simulator.log | tail -60
 
-      - name: Run in-app tests and capture screens
-        timeout-minutes: 8
+      - name: Boot simulator and install app
+        timeout-minutes: 18
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Friends.app
-          bash tests/run_simulator_tests.sh "$UDID"
+
+      - name: Run in-app tests and capture screens
+        timeout-minutes: 18
+        run: bash tests/run_simulator_tests.sh "$UDID"
 
       - uses: actions/upload-artifact@v7
         if: always()

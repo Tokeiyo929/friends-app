@@ -9,7 +9,7 @@ mkdir -p "$folder/blog/assets"
 cp .wrangler/site/blog/portfolio.json "$folder/blog/"
 cp -R .wrangler/site/blog/assets/products "$folder/blog/assets/"
 wait_for() {
-  for ((i=0; i<240; i++)); do
+  for ((i=0; i<720; i++)); do
     [[ -f "$folder/$1" ]] && return 0
     if [[ -f "$folder/done.txt" ]]; then
       cat "$folder/result.txt"

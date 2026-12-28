@@ -191,6 +191,14 @@ final class API {
         try await request(Detail.self, "api/friends/\(id)").friend
     }
 
+    func saveMeetingPlace(_ text: String, for friend: Friend) async throws -> Friend {
+        let updated = friend.changingPlace(to: text)
+        let body = try JSONEncoder().encode(["resume": updated.meetingPlace])
+        let result = try await request(OK.self, "api/friends/\(friend.id)", method: "PATCH", body: body)
+        guard result.ok else { throw ServiceError.invalid }
+        return updated
+    }
+
     func resume() async throws -> [Entry] {
         try await request(Resume.self, "api/resume").resume
     }

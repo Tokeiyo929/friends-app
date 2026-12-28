@@ -57,6 +57,14 @@ enum CoreTests {
         precondition(search("陈") == [4, 1] && search("0000-1234") == [4])
         precondition(search("未分组") == [1, 5, 7] && search("不存在").isEmpty)
         precondition(search("").count == contacts.count && FriendGroup.grouped([]).isEmpty)
+        let added = contacts[0].changingPlace(to: "  New   Studio \n")
+        let regrouped = FriendGroup.regroup(groups, afterSaving: added)
+        precondition(added.meetingPlace == "New Studio" && contacts[0].meetingPlace.isEmpty)
+        precondition(regrouped.first { $0.id == "New Studio" }?.friends.map(\.id) == [1])
+        let merged = FriendGroup.regroup(regrouped, afterSaving: added.changingPlace(to: "海滨大学"))
+        precondition(!merged.contains { $0.id == "New Studio" })
+        precondition(merged.first { $0.id == "海滨大学" }?.friends.count == 3)
+        precondition(merged.flatMap(\.friends).map(\.id).sorted() == contacts.map(\.id))
         print("Contact grouping and section search OK")
 
         let portfolio = try decoder.decode(Portfolio.self, from: Data("""

@@ -67,6 +67,18 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).resume, friend.resume);
 });
 
+test("单独编辑或清空认识地点只更新当前好友的履历", async () => {
+  const path = "/api/friends/1";
+  const original = (await call(path)).friend;
+  for (const resume of ["海滨大学", "", original.resume]) {
+    assert.equal((await call(path, "PATCH", { resume })).ok, true);
+    assert.deepEqual((await call(path)).friend, { ...original, resume });
+    assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).resume, resume);
+  }
+  assert.equal((await call(path, "PATCH", { resume: "unauthorized" }, "bad")).status, 401);
+  assert.deepEqual((await call(path)).friend, original);
+});
+
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {
   const log = t.mock.method(console, "error", () => {});
   const result = await call("/api/friends/1", "PATCH", { name: "invalid", resume: "lost" });

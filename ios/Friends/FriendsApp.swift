@@ -32,6 +32,7 @@ final class Routes {
     enum Tab { case friends, resume, portfolio }
     var tab = Tab.friends
     var contacts: [Int] = []
+    var friendEditor: Friend?
     var gallery: GallerySelection?
     var editor: Entry?
 }
@@ -45,7 +46,6 @@ struct RootView: View {
             NavigationStack(path: $route.contacts) {
                 if api.loggedIn {
                     ContactsView()
-                        .navigationDestination(for: Int.self) { FriendView(id: $0) }
                 } else {
                     LoginView()
                 }
@@ -74,6 +74,7 @@ struct RootView: View {
         }
         .onChange(of: api.generation) {
             route.contacts = []
+            route.friendEditor = nil
             route.editor = nil
             if !api.loggedIn { route.tab = .friends }
         }

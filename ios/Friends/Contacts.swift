@@ -62,6 +62,14 @@ struct ContactsView: View {
                 }
         }
         .loading(data) { FriendGroup.grouped(try await api.friends()) }
+        .navigationDestination(for: Int.self) { id in
+            FriendView(id: id, groups: data) { updated in
+                if let groups = data.value {
+                    data.value = FriendGroup.regroup(groups, afterSaving: updated)
+                }
+                collapsed.remove(updated.meetingPlace)
+            }
+        }
     }
 
     private func groupLabel(_ group: FriendGroup, folded: Bool?) -> some View {
@@ -129,8 +137,11 @@ private struct Avatar: View {
     }
 }
 
-struct FriendView: View {
+private struct FriendView: View {
     let id: Int
+    let groups: Resource<[FriendGroup]>
+    let saved: (Friend) -> Void
+    @Environment(Routes.self) private var route
     @Environment(API.self) private var api
     @Environment(\.openURL) private var openURL
     @State private var data = Resource<Friend>()
@@ -138,6 +149,7 @@ struct FriendView: View {
     @State private var callFailed = false
 
     var body: some View {
+        @Bindable var route = route
         List {
             if let friend = data.value {
                 VStack(spacing: 12) {
@@ -145,6 +157,23 @@ struct FriendView: View {
                     Text(friend.displayName).font(.title2.bold()).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).listRowBackground(Color.clear).ready("detail")
+
+                Section {
+                    Button {
+                        route.friendEditor = friend
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("认识于").foregroundStyle(.primary)
+                            Spacer()
+                            Text(friend.meetingPlace.isEmpty ? "添加履历" : friend.meetingPlace)
+                                .multilineTextAlignment(.trailing)
+                            Image(systemName: "pencil").accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityHint("编辑联系人履历")
+                    .disabled(data.loading || groups.loading)
+                }
 
                 if let phone = friend.phone?.trimmed, !phone.isEmpty {
                     Section {
@@ -170,18 +199,106 @@ struct FriendView: View {
                 }
                 paragraph("描述", friend.description)
                 paragraph("备注", friend.notes)
-                paragraph("认识于", friend.meetingPlace)
             }
         }
         .navigationTitle("联系人详情").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .loading(data) { try await api.friend(id) }
+        .sheet(item: $route.friendEditor) { friend in
+            MeetingPlaceEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace) { updated in
+                data.value = updated
+                saved(updated)
+                route.friendEditor = nil
+            }
+        }
         .alert("无法拨打电话，请复制号码", isPresented: $callFailed) { Button("好") {} }
     }
 
     @ViewBuilder private func paragraph(_ title: String, _ text: String?) -> some View {
         if let text, !text.trimmed.isEmpty {
             Section(title) { Text(text).textSelection(.enabled) }
+        }
+    }
+}
+
+private struct MeetingPlaceEditor: View {
+    let friend: Friend
+    let groups: [FriendGroup]
+    @State var draft: String
+    let saved: (Friend) -> Void
+    @Environment(API.self) private var api
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var failure: String?
+
+    private var place: String { Friend.normalizedPlace(draft) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        TextField("学校、公司或其他认识地点", text: $draft, axis: .vertical)
+                            .lineLimit(1...5)
+                        if !draft.isEmpty {
+                            Button("清空履历", systemImage: "xmark.circle.fill") { draft = "" }
+                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+                        }
+                    }
+                } header: {
+                    Text("\(friend.displayName) · 认识于")
+                } footer: {
+                    Text(place.isEmpty ? "保存后将移到“未分组”。" : "保存后将按此履历分组。清空后保存可移到“未分组”。")
+                }
+                if let failure {
+                    Text(failure).foregroundStyle(.red).font(.callout)
+                }
+                let choices = groups.filter { !$0.id.isEmpty }
+                if !choices.isEmpty {
+                    Section("已有分组") {
+                        ForEach(choices) { group in
+                            Button {
+                                draft = group.id
+                            } label: {
+                                HStack {
+                                    Text(group.title).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                                    Spacer()
+                                    if place == group.id { Image(systemName: "checkmark") }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(place == group.id ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            .disabled(saving)
+            .onChange(of: draft) { failure = nil }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("编辑联系人履历")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }.disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving { ProgressView() }
+                    else { Button("保存", action: submit).disabled(place == friend.meetingPlace) }
+                }
+            }
+        }
+        .interactiveDismissDisabled(saving)
+        .ready("friend-edit")
+    }
+
+    private func submit() {
+        guard !saving, place != friend.meetingPlace else { return }
+        saving = true
+        failure = nil
+        Task {
+            defer { saving = false }
+            do { saved(try await api.saveMeetingPlace(place, for: friend)) }
+            catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }
 }

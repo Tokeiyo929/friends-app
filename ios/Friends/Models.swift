@@ -25,7 +25,8 @@ enum SMSLogin {
 struct Friend: Decodable, Identifiable {
     let id: Int
     let name, phone, avatarUrl, addedAt: String?
-    let province, city, description, notes, resume: String?
+    let province, city, description, notes: String?
+    private(set) var resume: String?
 
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -59,7 +60,17 @@ struct Friend: Decodable, Identifiable {
     }
 
     var meetingPlace: String {
-        (resume ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        Self.normalizedPlace(resume ?? "")
+    }
+
+    static func normalizedPlace(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    func changingPlace(to text: String) -> Self {
+        var copy = self
+        copy.resume = Self.normalizedPlace(text)
+        return copy
     }
 
     var initial: String {
@@ -133,6 +144,13 @@ struct FriendGroup: Identifiable {
         if term.isEmpty || title.localizedCaseInsensitiveContains(term) { return self }
         let matches = friends.filter { $0.matches(term) }
         return matches.isEmpty ? nil : Self(id: id, friends: matches)
+    }
+
+    static func regroup(_ groups: [Self], afterSaving friend: Friend) -> [Self] {
+        var rows = groups.flatMap(\.friends)
+        guard let index = rows.firstIndex(where: { $0.id == friend.id }) else { return groups }
+        rows[index] = rows[index].changingPlace(to: friend.meetingPlace)
+        return grouped(Friend.ordered(rows))
     }
 }
 

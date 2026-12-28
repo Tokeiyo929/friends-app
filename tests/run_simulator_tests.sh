@@ -28,7 +28,7 @@ for mode in autoTest autoSmoke; do
   rm -f "$folder"/{ack-*,now-*,result.txt,done.txt}
   xcrun simctl launch --terminate-running-process "$udid" "$bundle" "-$mode" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
   if [[ "$mode" == autoSmoke ]]; then
-    for name in login locked contacts detail resume edit add portfolio gallery; do
+    for name in login locked contacts detail friend-edit resume edit add portfolio gallery; do
       wait_for "now-$name"
       xcrun simctl io "$udid" screenshot "smoke/$name.png"
       touch "$folder/ack-$name"

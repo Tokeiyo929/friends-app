@@ -54,6 +54,10 @@ enum Automation {
         try await capture("contacts")
         route.contacts = [1]
         try await capture("detail")
+        route.friendEditor = try await api.friend(1)
+        try await capture("friend-edit")
+        route.friendEditor = nil
+        try await wait("close friend editor") { !visible.contains("friend-edit") }
         route.contacts = []
         try await Task.sleep(for: .milliseconds(600))
         route.tab = .resume
@@ -112,7 +116,23 @@ enum Automation {
         try check(groups.map(\.title) == ["海滨大学", "星图科技", "未分组"], "contact sections")
         try check(groups.map { $0.friends.count } == [3, 2, 2], "section sizes")
         try check(groups.compactMap { $0.matching("大学") }.first?.friends.count == 3, "school search")
-        try check(try await api.friend(1).region == "福建 · 福州", "region")
+        let original = try await api.friend(1)
+        try check(original.region == "福建 · 福州", "region")
+        let changed = try await api.saveMeetingPlace("  星图科技  ", for: original)
+        try check(changed.meetingPlace == "星图科技" && changed.notes == original.notes, "edit friend resume")
+        let moved = FriendGroup.regroup(groups, afterSaving: changed)
+        try check(moved.first?.id == "星图科技" && moved.first?.friends.count == 3, "move to existing group")
+        try check(try await api.friends().first?.meetingPlace == "星图科技", "list after edit")
+        let cleared = try await api.saveMeetingPlace("  ", for: changed)
+        try check(FriendGroup.regroup(moved, afterSaving: cleared).last?.friends.count == 3, "move to ungrouped")
+        try check(try await api.friend(1).meetingPlace.isEmpty, "detail after clearing")
+        let added = try await api.saveMeetingPlace("摄影社", for: cleared)
+        try check(try await api.friend(1).meetingPlace == added.meetingPlace, "edit empty resume")
+        let missing = try await api.friend(3)
+        do {
+            _ = try await api.saveMeetingPlace("测试", for: missing)
+            throw URLError(.badServerResponse)
+        } catch is ServiceError {}
         let catalog = try await api.catalog()
         try check(!catalog.products.isEmpty, "empty portfolio")
         for product in catalog.products {

@@ -2,6 +2,8 @@
 
 原生 iPhone 应用，支持 iOS 17 及以上版本。SwiftUI 客户端提供联系人搜索、详情、拨号和号码复制，支持编辑个人教育和工作经历。作品集展示游戏简介、截图和平台入口。[技术博客](https://friends.tuqingyu.xyz/blog/)在浏览器中独立阅读。数据服务使用 Cloudflare Workers 和 Neon PostgreSQL。
 
+在联系人详情点“认识于”，选择已有分组或输入学校、公司等认识地点。保存成功后列表立即重新分组。清空再保存会将联系人移到“未分组”。该操作只更新当前好友的 `friends.resume`。
+
 ## 安装和发布
 
 从 [GitHub Releases](https://github.com/Tokeiyo929/friends-app/releases/latest) 下载 `friends-unsigned.ipa`，用 Sideloadly 等工具重新签名并安装。包内没有开发者证书、描述文件或登录凭据。
@@ -27,7 +29,7 @@ xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Frie
 bash tests/run_simulator_tests.sh "$UDID"
 ```
 
-Debug 参数 `-autoTest` 验证登录会话、履历增删改、作品集及图片缓存。`-autoSmoke` 再次启动，检查磁盘缓存，打开作品集和大图并验证切换标签不会重复下载首图。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 9 张截图。Release 不编入测试入口。
+Debug 参数 `-autoTest` 验证登录会话、好友履历编辑和分组、个人履历增删改、作品集及图片缓存。`-autoSmoke` 再次启动，检查磁盘缓存，打开作品集和大图并验证切换标签不会重复下载首图。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 10 张截图。Release 不编入测试入口。
 
 ### 作品集
 

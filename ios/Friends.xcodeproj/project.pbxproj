@@ -11,7 +11,6 @@
 			developmentRegion = "zh-Hans";
 			knownRegions = ("zh-Hans", Base);
 			mainGroup = A00000000000000000000002;
-			packageReferences = (A00000000000000000000020,);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A00000000000000000000003;
 			projectDirPath = "";
@@ -49,13 +48,12 @@
 			dependencies = ();
 			fileSystemSynchronizedGroups = (A00000000000000000000004,);
 			name = Friends;
-			packageProductDependencies = (A00000000000000000000021,);
 			productName = Friends;
 			productReference = A00000000000000000000005;
 			productType = "com.apple.product-type.application";
 		};
 		A00000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A00000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000022,); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A00000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A00000000000000000000010 = {
 			isa = XCConfigurationList;
@@ -134,17 +132,6 @@
 			};
 			name = Release;
 		};
-		A00000000000000000000020 = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui.git";
-			requirement = { kind = exactVersion; version = 2.4.1; };
-		};
-		A00000000000000000000021 = {
-			isa = XCSwiftPackageProductDependency;
-			package = A00000000000000000000020;
-			productName = MarkdownUI;
-		};
-		A00000000000000000000022 = {isa = PBXBuildFile; productRef = A00000000000000000000021; };
 	};
 	rootObject = A00000000000000000000001;
 }

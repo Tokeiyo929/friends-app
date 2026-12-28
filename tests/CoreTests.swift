@@ -39,33 +39,16 @@ enum CoreTests {
         precondition(rows[2].region == "上海")
         print("Contact decoding, sorting, search and region OK")
 
-        let catalog = try decoder.decode(BlogCatalog.self, from: Data("""
-        {"versions":{"images/a_b.png":"abc"},"products":[{"name":"游戏","aliases":["旧名称"],"post_ids":[3,1],"douyin_qr":"assets/code.png"}],
-         "posts":[{"id":3,"title":"绘制","project":"旧名称"},{"id":2,"title":"其他"},{"id":1,"title":"存档"}]}
+        let portfolio = try decoder.decode(Portfolio.self, from: Data("""
+        {"versions":{"images/a_b.png":"abc"},"products":[
+          {"name":"游戏","title":"游戏名","genre":"塔防","intro":"守卫防线","tags":["douyin:1"],
+           "images":[{"src":"images/a_b.png","width":540,"height":960}],"douyin_qr":"assets/code.png"}]}
         """.utf8))
-        precondition(catalog.versions["images/a_b.png"] == "abc")
-        let groups = catalog.groups
-        precondition(groups.map(\.title) == ["游戏", "其他手记"])
-        precondition(groups[0].matches("旧名称").map(\.id) == [3, 1])
-        precondition(groups[0].matches("存档").map(\.id) == [1])
-        precondition(groups[1].posts.map(\.id) == [2])
-        let reading = Reading(post: groups[0].posts[0], scope: groups[0].posts, product: groups[0].title)
-        precondition(reading.adjacent(-1) == nil && reading.adjacent(1)?.post.id == 1)
-        precondition(reading.post.source.path == "/blog/post3.html")
-        precondition(ServiceURL.asset(groups[0].product?.douyinQr)?.path == "/blog/assets/code.png")
+        let game = portfolio.products[0]
+        precondition(game.displayName == "游戏名" && game.genre == "塔防")
+        precondition(portfolio.versions[game.images[0].src] == "abc")
+        precondition(ServiceURL.asset(game.douyinQr)?.path == "/blog/assets/code.png")
         precondition(ServiceURL.asset("https://example.org/img.png") == nil)
-        let sections = ArticleSection.split("导语\n## 同名\n~~~\n## 代码\n~~~\n## 同名\n正文")
-        precondition(sections.compactMap(\.title) == ["同名", "同名"])
-        precondition(sections.map(\.id) == [0, 1, 5])
-        precondition(sections.map(\.level) == [0, 2, 2])
-        let fenced = ArticleSection.split("# 引言\r\n```csharp\r\n## 示例\r\n```\r\n### 尾声")
-        precondition(fenced.map(\.level) == [1, 3])
-        for first in ["游戏开发", "# 游戏开发"] {
-            let parts = ArticleSection.split(first + "\n正文\n## 游戏开发", pageTitle: "游戏开发")
-            precondition(parts.first?.markdown == "正文" && parts.last?.title == "游戏开发")
-        }
-        precondition(ArticleSection.readingMinutes("Unity 2022 游戏") == 1)
-        precondition(ArticleSection.readingMinutes(String(repeating: "画", count: 400) + " GPU") == 2)
-        print("Blog catalog, search, links, reading scope and outline OK")
+        print("Portfolio decoding, screenshots and links OK")
     }
 }

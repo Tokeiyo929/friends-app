@@ -29,14 +29,10 @@ struct FriendsApp: App {
 
 @MainActor @Observable
 final class Routes {
-    enum Tab { case friends, resume, blog }
+    enum Tab { case friends, resume, portfolio }
     var tab = Tab.friends
     var contacts: [Int] = []
-    var articles: [Reading] = []
-    #if DEBUG
-    enum ReaderStep { case start, code, contents }
-    var readerStep = ReaderStep.start
-    #endif
+    var gallery: GallerySelection?
     var editor: Entry?
 }
 
@@ -71,11 +67,10 @@ struct RootView: View {
             }
             .tabItem { Label("履历", systemImage: "briefcase") }.tag(Routes.Tab.resume)
 
-            NavigationStack(path: $route.articles) {
-                PostsView()
-                    .navigationDestination(for: Reading.self) { ArticleView(reading: $0).id($0.post.id) }
+            NavigationStack {
+                PortfolioView()
             }
-            .tabItem { Label("技术文档", systemImage: "book") }.tag(Routes.Tab.blog)
+            .tabItem { Label("作品集", systemImage: "gamecontroller") }.tag(Routes.Tab.portfolio)
         }
         .onChange(of: api.generation) {
             route.contacts = []

@@ -55,9 +55,9 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor @Observable
 final class API {
     let session: URLSession
-    let blog: BlogCache
-    let catalogData = Resource<BlogCatalog>()
-    var images: BlogImages { BlogImages(cache: blog, versions: catalogData.value?.versions ?? [:]) }
+    private let cache: PortfolioCache
+    let catalogData = Resource<Portfolio>()
+    var images: PortfolioImages { PortfolioImages(cache: cache, versions: catalogData.value?.versions ?? [:]) }
     private let persistent: Bool
     private var token: String?
     private(set) var generation = 0
@@ -73,7 +73,7 @@ final class API {
         let directory = testSession == nil
             ? URL.cachesDirectory.appendingPathComponent("PublicBlog")
             : URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        blog = BlogCache(session: testSession ?? URLSession(configuration: .ephemeral), directory: directory)
+        cache = PortfolioCache(session: testSession ?? URLSession(configuration: .ephemeral), directory: directory)
         token = persistent ? Keychain.read() : nil
     }
 
@@ -211,24 +211,15 @@ final class API {
         guard result.ok else { throw ServiceError.invalid }
     }
 
-    func catalog(refresh: Bool = false) async throws -> BlogCatalog {
-        if catalogData.value == nil { catalogData.value = await blog.savedCatalog() }
+    func catalog(refresh: Bool = false) async throws -> Portfolio {
+        if catalogData.value == nil { catalogData.value = await cache.savedCatalog() }
         do {
-            let catalog = try await blog.refreshCatalog()
+            let catalog = try await cache.refreshCatalog()
             catalogData.value = catalog
             return catalog
         } catch {
             if !refresh, let saved = catalogData.value { return saved }
             throw error
         }
-    }
-
-    func article(_ id: Int, refresh: Bool = false) async throws -> String {
-        if refresh || catalogData.value == nil { _ = try await catalog(refresh: refresh) }
-        let url = ServiceURL.blog.appendingPathComponent("post\(id).md")
-        guard let file = BlogFile(url, versions: catalogData.value?.versions ?? [:]) else {
-            throw ServiceError(error: "文档加载失败，请刷新目录后重试")
-        }
-        return try await blog.article(file)
     }
 }

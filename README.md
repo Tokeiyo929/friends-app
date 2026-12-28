@@ -1,20 +1,20 @@
 # 朋友
 
-原生 iPhone 应用，支持 iOS 17 及以上版本。SwiftUI 客户端提供联系人搜索、详情、拨号和号码复制，支持编辑个人教育和工作经历。技术文档和[公开博客](https://friends.tuqingyu.xyz/blog/)共用本站内容，无需登录。数据服务使用 Cloudflare Workers 和 Neon PostgreSQL。
+原生 iPhone 应用，支持 iOS 17 及以上版本。SwiftUI 客户端提供联系人搜索、详情、拨号和号码复制，支持编辑个人教育和工作经历。作品集展示游戏简介、截图和平台入口。[技术博客](https://friends.tuqingyu.xyz/blog/)在浏览器中独立阅读。数据服务使用 Cloudflare Workers 和 Neon PostgreSQL。
 
 ## 安装和发布
 
 从 [GitHub Releases](https://github.com/Tokeiyo929/friends-app/releases/latest) 下载 `friends-unsigned.ipa`，用 Sideloadly 等工具重新签名并安装。包内没有开发者证书、描述文件或登录凭据。
 
-联系人和履历只允许知序已配置的机主手机号登录。输入中国大陆手机号，获取 6 位短信验证码，5 分钟内完成登录。验证码至少间隔 60 秒发送，每 24 小时最多 5 次。再次登录会替换上一次的“朋友”会话，知序的登录状态不受影响。公开技术文档无需登录。
+联系人和履历只允许知序已配置的机主手机号登录。输入中国大陆手机号，获取 6 位短信验证码，5 分钟内完成登录。验证码至少间隔 60 秒发送，每 24 小时最多 5 次。再次登录会替换上一次的“朋友”会话，知序的登录状态不受影响。作品集无需登录。
 
 向 `main` 推送 `ios/`、`tests/` 或 iOS 工作流的变更，或手动运行 **Build Friends iOS**。编译、核心测试、模拟器自测和截图巡访通过后，主分支自动创建指向构建提交的 `ipa-<运行编号>` Release。其他分支手动运行只生成 Actions 构件。截图和日志在 `smoke-screenshots`，IPA 在 `friends-unsigned-ipa`。历史 Release 保留。
 
 ## iOS 开发和验证
 
-用 Xcode 16 或以上版本打开 `ios/Friends.xcodeproj`，选择 Friends 和 iPhone 模拟器。首次构建需要联网解析 MarkdownUI。真机调试需在 Signing & Capabilities 选择团队，必要时修改 Bundle ID。默认服务地址为 `https://friends.tuqingyu.xyz`，联调时可在 `Models.swift` 的 `ServiceURL` 中替换为测试 Worker 的 HTTPS 地址。
+用 Xcode 16 或以上版本打开 `ios/Friends.xcodeproj`，选择 Friends 和 iPhone 模拟器。真机调试需在 Signing & Capabilities 选择团队，必要时修改 Bundle ID。默认服务地址为 `https://friends.tuqingyu.xyz`，联调时可在 `Models.swift` 的 `ServiceURL` 中替换为测试 Worker 的 HTTPS 地址。
 
-在仓库根目录运行核心回归和模拟器巡访。巡访脚本使用 Node.js 22 以上版本构建博客，再把同一份目录、正文和图片复制到模拟器的临时目录。指定一台已启动的 iPhone 模拟器。
+在仓库根目录运行核心回归和模拟器巡访。巡访脚本使用 Node.js 22 以上版本构建博客，再把作品集和产品图片复制到模拟器的临时目录。指定一台已启动的 iPhone 模拟器。
 
 ```sh
 swiftc ios/Friends/{Models,Regions}.swift tests/CoreTests.swift -o /tmp/friends-tests
@@ -27,17 +27,15 @@ xcrun simctl install "$UDID" ios/build/Build/Products/Debug-iphonesimulator/Frie
 bash tests/run_simulator_tests.sh "$UDID"
 ```
 
-Debug 参数 `-autoTest` 验证会话失效、过期请求、坏响应、履历增删改及每篇博客的读取和分段，`-autoSmoke` 使用真实导航打开各页。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 11 张截图，特别留意 `article.png` 的正文和表格、`code.png` 的代码块及 `contents.png` 的当前章节。Release 不编入测试入口。
+Debug 参数 `-autoTest` 验证登录会话、履历增删改、作品集及图片缓存。`-autoSmoke` 再次启动，检查磁盘缓存，打开作品集和大图并验证切换标签不会重复下载首图。两种模式都使用隔离的 URLProtocol 数据和内存凭据。检查 `smoke/` 中的 9 张截图。Release 不编入测试入口。
 
-### 原生文章阅读页
+### 作品集
 
-阅读页使用 SwiftUI 和 MarkdownUI。标题、段落与引用的间距以 [MarkdownUI 的 DocC 主题](https://github.com/gonzalezreal/swift-markdown-ui/blob/5f613358148239d0292c0cef674a3c2314737f9e/Sources/MarkdownUI/Theme/Theme%2BDocC.swift) 为起点，按中文正文调整。表格独立横滑和代码复制参考 [VitePress 的文档样式](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/styles/components/vp-doc.css)，章节跳转与翻页参考其[移动端目录](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/components/VPLocalNavOutlineDropdown.vue)和[页尾导航](https://github.com/vuejs/vitepress/blob/v1.6.4/src/client/theme-default/components/VPDocFooter.vue)。
+在 `blog/portfolio.json` 中按产品的 `name` 选择作品，填写游戏类型 `genre` 和玩法简介 `intro`。立项月份、平台、链接、图标和截图来自 `blog/products.json`。构建时生成独立的 `/blog/portfolio.json`，只包含入选作品和对应的图片指纹。发布到 Worker 后在 App 下拉刷新即可更新。
 
-在右上角的阅读选项中调整正文字号或分享原文。字号选择保存在本机，随系统动态字体缩放。点按正文配图打开全屏预览，支持双击和双指缩放。
+作品集先显示系统缓存目录中的本地内容。再次进入页面时，自动检查更新的间隔至少一分钟。图片按 SHA-256 指纹复用，目录更新时清理失效文件。系统可能在空间不足时清理缓存。
 
-App 在系统缓存目录保存公开目录和已经打开的正文、图片。再次进入时先显示本地目录，间隔至少一分钟再自动检查更新，也可以在列表或正文下拉刷新。构建博客时会在 `catalog.json` 的 `versions` 中记录各文件的 SHA-256 指纹。App 按指纹复用文件，只下载缺失或有变化的内容，目录更新后清理失效文件。系统可能在空间不足时清理缓存。首次安装此版本前请先发布包含指纹的目录。
-
-## 博客与技术文档
+## 博客与作品集
 
 博客源码和[发文工具](blog/README.md)位于 `blog/`，初始内容来自原博客提交 `d3aefd6`。后续在这个仓库维护文章和产品。新稿放到本地 `blog/drafts/`，发布后提交生成的页面、Markdown、目录和图片。更新文章只需重新部署 Worker。
 
@@ -48,7 +46,7 @@ npm test
 npm run deploy
 ```
 
-Wrangler 在预览和部署前运行 `scripts/build-blog.mjs`，将公开文件放到 `.wrangler/site/blog/`。构建时按 `products.json` 的产品名和别名关联 `posts-config.json` 中的文章，按立项月份排列产品，生成原生目录。网页和 App 读取同一份去除头部元数据的 Markdown、截图与图标。App 支持搜索、图集、章节目录和产品内翻页，未归组的手记按全站顺序翻页。网页批注保存在浏览器中。
+Wrangler 在预览和部署前运行 `scripts/build-blog.mjs`，将公开文件放到 `.wrangler/site/blog/`。博客保留全部已发布文章、按项目归组的手记和浏览器批注。App 只读取作品集和产品图片。
 
 ## Worker 开发和部署
 
@@ -77,6 +75,7 @@ npm run dev
 | `/api/friends/:id` | GET、PATCH、DELETE | 详情含地区、描述、备注及好友履历。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
 | `/api/resume` | GET、POST | 个人履历按教育和工作分组，同组按开始日期倒序 |
 | `/api/resume/:id` | PUT、DELETE | PUT 提交完整表单，省略结束日期表示至今 |
-| `/blog/catalog.json`、`/blog/postN.md` | GET | 公开目录和正文，客户端不发送登录令牌 |
+| `/blog/portfolio.json` | GET | 公开作品集和图片指纹，客户端不发送登录令牌 |
+| `/blog/catalog.json`、`/blog/postN.md` | GET | 公开博客目录和正文 |
 
 人物资料与 contacts-app 共用 `people` 表，好友关系通过 `friends.id = people.id` 关联。`friends.resume` 是好友资料，个人时间线单独存放在 `resume` 表。个人履历支持年、年月或完整日期，结束时间为空表示至今。

@@ -35,8 +35,8 @@ enum Automation {
         throw ServiceError(error: "Timeout: \(name), visible: \(visible)")
     }
 
-    private static func capture(_ name: String, waitingFor screen: String? = nil) async throws {
-        try await wait(name) { visible.contains(screen ?? name) }
+    private static func capture(_ name: String) async throws {
+        try await wait(name) { visible.contains(name) }
         try await Task.sleep(for: .milliseconds(850))
         try name.write(to: root.appendingPathComponent("now-\(name)"), atomically: true, encoding: .utf8)
         try await wait("ack-\(name)") {
@@ -66,28 +66,22 @@ enum Automation {
         try await capture("add")
         route.editor = nil
         try await Task.sleep(for: .seconds(1))
-        route.tab = .blog
-        try await capture("posts")
-        guard let catalog = api.catalogData.value else { throw ServiceError.invalid }
-        if let group = catalog.groups.first(where: { !$0.posts.isEmpty }), let first = group.posts.first {
-            route.articles = [Reading(post: first, scope: group.posts, product: group.product?.displayName)]
-        }
-        try await capture("article")
-        let article = route.articles
-        route.articles = []
-        try await wait("return to posts") { visible.contains("posts") && !visible.contains("article") }
+        route.tab = .portfolio
+        try await capture("portfolio")
+        guard let game = api.catalogData.value?.products.first, let shot = game.images.first,
+              let url = ServiceURL.asset(shot.preview ?? shot.src) else { throw ServiceError.invalid }
+        route.gallery = GallerySelection(product: game, id: shot.id)
+        try await capture("gallery")
+        route.gallery = nil
+        try await wait("close gallery") { !visible.contains("gallery") }
+        route.tab = .resume
         try await Task.sleep(for: .milliseconds(500))
-        if let path = catalog.products.first?.images?.first,
-           let url = ServiceURL.asset(path.preview ?? path.src), FixtureProtocol.requests(url) != 1 {
-            throw ServiceError(error: "目录返回后首图请求次数异常")
+        route.tab = .portfolio
+        try await wait("return to portfolio") { visible.contains("portfolio") }
+        try await Task.sleep(for: .milliseconds(500))
+        if FixtureProtocol.requests(url) != 1 {
+            throw ServiceError(error: "作品集返回后首图请求次数异常")
         }
-        route.articles = article
-        try await wait("reopen article") { visible.contains("article") }
-        try await Task.sleep(for: .milliseconds(600))
-        route.readerStep = .code
-        try await capture("code", waitingFor: "article")
-        route.readerStep = .contents
-        try await capture("contents")
     }
 
     private static func regression(_ api: API) async throws {
@@ -116,11 +110,15 @@ enum Automation {
         try check(contacts.value?.first?.id == 1, "contacts")
         try check(try await api.friend(1).region == "福建 · 福州", "region")
         let catalog = try await api.catalog()
-        let ids = catalog.groups.flatMap(\.posts).map(\.id).sorted()
-        try check(!ids.isEmpty && ids == catalog.posts.map(\.id).sorted(), "public catalog")
-        for post in catalog.posts {
-            let text = try await api.article(post.id)
-            try check(!text.hasPrefix("---\n") && !ArticleSection.split(text, pageTitle: post.title).isEmpty, "article \(post.id)")
+        try check(!catalog.products.isEmpty, "empty portfolio")
+        for product in catalog.products {
+            try check(!product.intro.isEmpty && !product.genre.isEmpty, product.name)
+            for shot in product.images {
+                guard let file = PortfolioFile(ServiceURL.asset(shot.src), versions: catalog.versions) else {
+                    throw ServiceError(error: shot.src)
+                }
+                _ = try await api.images.cache.image(file)
+            }
         }
         do {
             _ = try await api.friend(2)

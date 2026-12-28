@@ -16,7 +16,7 @@ const get = (path, assets = {
   },
 }) => handle(new Request("https://local" + path), { ASSETS: assets });
 
-test("网页与 App 共用全部已发布文章、产品顺序和图集，不打包草稿与脚本", async () => {
+test("博客目录包含已发布文章、产品顺序和图集，不打包草稿与脚本", async () => {
   const home = await get("/blog/");
   assert.match(await home.text(), /product-list/);
   assert.equal((await get("/blog")).status, 308);
@@ -59,6 +59,25 @@ test("目录指纹匹配已发布正文、正文配图、产品图标和图集",
       if (preview) verify(preview);
     }
   }
+});
+
+test("作品集仅发布选中的项目、独立简介与对应的图片指纹", () => {
+  const result = JSON.parse(readFileSync(file("/blog/portfolio.json")));
+  assert.deepEqual(Object.keys(result).sort(), ["products", "versions"]);
+  const selection = JSON.parse(readFileSync(new URL("../blog/portfolio.json", import.meta.url)));
+  const web = parseProducts(JSON.parse(readFileSync(file("/blog/products.json"))));
+  const included = web.products.filter(p => Object.hasOwn(selection, p.name));
+  assert.deepEqual(result.products.map(p => p.name), included.map(p => p.name));
+  const expected = {};
+  for (const p of result.products) {
+    assert.equal(p.intro, selection[p.name].intro);
+    assert.doesNotMatch(JSON.stringify(p), /手记|博客|post_ids|\.md"/);
+    assert.deepEqual(p.images, included.find(item => item.name === p.name).images);
+    for (const path of [p.icon, p.qr, p.douyin_qr, ...p.images.flatMap(i => [i.src, i.preview])].filter(Boolean)) {
+      expected[path] = createHash("sha256").update(readFileSync(file("/blog/" + path))).digest("hex");
+    }
+  }
+  assert.deepEqual(result.versions, expected);
 });
 
 test("产品别名归组，保留其他手记，拒绝重复的别名", () => {

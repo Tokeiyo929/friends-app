@@ -76,7 +76,6 @@ jobs:
           path: |
             smoke/
             *.log
-            ios/Friends.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7

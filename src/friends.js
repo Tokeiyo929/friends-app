@@ -4,7 +4,7 @@ export async function friends(sql, request, id) {
   if (request.method === "GET") {
     if (id === null) {
       const rows = await sql.query(`
-        SELECT p.id, p.name, p.phone, p.avatar_url, p.added_at
+        SELECT p.id, p.name, p.phone, p.avatar_url, p.added_at, f.resume
         FROM friends f JOIN people p ON p.id = f.id`);
       return json({ friends: rows });
     }

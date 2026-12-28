@@ -58,6 +58,10 @@ struct Friend: Decodable, Identifiable {
         return name.trimmed
     }
 
+    var meetingPlace: String {
+        (resume ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     var initial: String {
         guard let letter = name?.first(where: { $0.isLetter || $0.isNumber }) else { return "#" }
         return String(letter).uppercased()
@@ -97,6 +101,38 @@ struct Friend: Decodable, Identifiable {
         let digits = number.hasPrefix("+") ? number.dropFirst() : number[...]
         guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
         return URL(string: "tel:" + number)
+    }
+}
+
+struct FriendGroup: Identifiable {
+    let id: String
+    var title: String { id.isEmpty ? "未分组" : id }
+    private(set) var friends: [Friend]
+
+    // 按联系人原有顺序确定组序，空履历统一放在最后。
+    static func grouped(_ friends: [Friend]) -> [Self] {
+        var positions: [String: Int] = [:]
+        var result: [Self] = []
+        var ungrouped: [Friend] = []
+        for friend in friends {
+            let key = friend.meetingPlace
+            if key.isEmpty {
+                ungrouped.append(friend)
+            } else if let index = positions[key] {
+                result[index].friends.append(friend)
+            } else {
+                positions[key] = result.count
+                result.append(Self(id: key, friends: [friend]))
+            }
+        }
+        if !ungrouped.isEmpty { result.append(Self(id: "", friends: ungrouped)) }
+        return result
+    }
+
+    func matching(_ term: String) -> Self? {
+        if term.isEmpty || title.localizedCaseInsensitiveContains(term) { return self }
+        let matches = friends.filter { $0.matches(term) }
+        return matches.isEmpty ? nil : Self(id: id, friends: matches)
     }
 }
 

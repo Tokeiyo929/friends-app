@@ -71,11 +71,11 @@ npm run dev
 
 | 路径 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/friends` | GET | 返回 id、姓名、电话、头像和添加时间，客户端排序、搜索，使用原生列表按需渲染 |
+| `/api/friends` | GET | 返回 id、姓名、电话、头像、添加时间和认识地点，客户端分组展示并支持按组名、姓名或电话搜索 |
 | `/api/friends/:id` | GET、PATCH、DELETE | 详情含地区、描述、备注及好友履历。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
 | `/api/resume` | GET、POST | 个人履历按教育和工作分组，同组按开始日期倒序 |
 | `/api/resume/:id` | PUT、DELETE | PUT 提交完整表单，省略结束日期表示至今 |
 | `/blog/portfolio.json` | GET | 公开作品集和图片指纹，客户端不发送登录令牌 |
 | `/blog/catalog.json`、`/blog/postN.md` | GET | 公开博客目录和正文 |
 
-人物资料与 contacts-app 共用 `people` 表，好友关系通过 `friends.id = people.id` 关联。`friends.resume` 是好友资料，个人时间线单独存放在 `resume` 表。个人履历支持年、年月或完整日期，结束时间为空表示至今。
+人物资料与 contacts-app 共用 `people` 表，好友关系通过 `friends.id = people.id` 关联。`friends.resume` 记录认识对方的学校、公司等地点。联系人按该字段分组，忽略首尾空白并将连续空白合并为一个空格，空值归入末尾的“未分组”。分组和组内成员沿用按添加时间、中文姓名排列的顺序。个人时间线单独存放在 `resume` 表。个人履历支持年、年月或完整日期，结束时间为空表示至今。

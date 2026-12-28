@@ -108,6 +108,10 @@ enum Automation {
         let contacts = Resource<[Friend]>()
         await contacts.load { try await api.friends() }
         try check(contacts.value?.first?.id == 1, "contacts")
+        let groups = FriendGroup.grouped(contacts.value ?? [])
+        try check(groups.map(\.title) == ["海滨大学", "星图科技", "未分组"], "contact sections")
+        try check(groups.map { $0.friends.count } == [3, 2, 2], "section sizes")
+        try check(groups.compactMap { $0.matching("大学") }.first?.friends.count == 3, "school search")
         try check(try await api.friend(1).region == "福建 · 福州", "region")
         let catalog = try await api.catalog()
         try check(!catalog.products.isEmpty, "empty portfolio")

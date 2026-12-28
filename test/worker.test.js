@@ -52,7 +52,9 @@ test("登录校验、无效请求和私有接口鉴权", async () => {
 test("联系人列表精简，详情保留备注，修改仅限好友", async () => {
   const { friends } = await call("/api/friends");
   assert.equal(friends.length, 2);
-  assert.deepEqual(Object.keys(friends[0]).sort(), ["added_at", "avatar_url", "id", "name", "phone"]);
+  assert.deepEqual(Object.keys(friends[0]).sort(), ["added_at", "avatar_url", "id", "name", "phone", "resume"]);
+  assert.equal(friends.find(f => f.id === 1).resume, "first");
+  assert.equal(friends.find(f => f.id === 3).resume, null);
   assert.equal((await call("/api/friends/1")).friend.notes, "note");
   assert.equal((await call("/api/friends/2", "PATCH", { name: "X" })).status, 404);
   assert.equal((await call("/api/friends/2", "PATCH", { resume: "X" })).status, 404);
@@ -62,6 +64,7 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   assert.equal(friend.name, "O'Brien");
   assert.equal(friend.phone, "100");
   assert.equal(friend.resume, "new");
+  assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).resume, friend.resume);
 });
 
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {

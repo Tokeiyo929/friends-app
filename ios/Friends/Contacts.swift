@@ -2,53 +2,102 @@ import SwiftUI
 
 struct ContactsView: View {
     @Environment(API.self) private var api
-    @State private var data = Resource<[Friend]>()
+    @State private var data = Resource<[FriendGroup]>()
     @State private var query = ""
+    @State private var collapsed: Set<String> = []
     @State private var confirmLogout = false
 
     var body: some View {
         List {
-            if let friends = data.value {
-                let matches = friends.filter { $0.matches(query.trimmed) }
-                if matches.isEmpty {
-                    if query.trimmed.isEmpty {
+            if let groups = data.value {
+                let term = query.trimmed
+                let visible = groups.compactMap { $0.matching(term) }
+                if visible.isEmpty {
+                    if term.isEmpty {
                         ContentUnavailableView("暂无联系人", systemImage: "person.2")
                     } else {
                         ContentUnavailableView.search(text: query)
                     }
                 } else {
-                    Section {
-                        ForEach(matches) { friend in
-                            NavigationLink(value: friend.id) {
-                                HStack(spacing: 14) {
-                                    Avatar(friend: friend)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(friend.displayName).font(.headline)
-                                        if let phone = friend.phone, !phone.isEmpty {
-                                            Text(phone).font(.subheadline).foregroundStyle(.secondary)
-                                        }
-                                    }
+                    let count = visible.reduce(0) { $0 + $1.friends.count }
+                    Text(term.isEmpty ? "共 \(count) 位朋友" : "找到 \(count) 位朋友")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .listRowSeparator(.hidden)
+                        .ready("contacts")
+                    ForEach(visible) { group in
+                        let folded = term.isEmpty && collapsed.contains(group.id)
+                        Section {
+                            if !folded {
+                                ForEach(group.friends) { friend in
+                                    ContactRow(friend: friend)
                                 }
-                                .padding(.vertical, 4)
+                            }
+                        } header: {
+                            if term.isEmpty {
+                                Button {
+                                    withAnimation {
+                                        if folded { collapsed.remove(group.id) }
+                                        else { collapsed.insert(group.id) }
+                                    }
+                                } label: {
+                                    groupLabel(group, folded: folded)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(folded ? "展开分组" : "收起分组")
+                            } else {
+                                groupLabel(group, folded: nil)
                             }
                         }
-                    } header: {
-                        Text(query.trimmed.isEmpty ? "共 \(friends.count) 位朋友" : "找到 \(matches.count) 位朋友")
-                            .ready("contacts")
                     }
                 }
             }
         }
         .listStyle(.plain)
         .navigationTitle("联系人")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名或电话号码")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、学校或公司")
         .toolbar {
             Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right") { confirmLogout = true }
                 .confirmationDialog("退出后需要重新获取短信验证码", isPresented: $confirmLogout, titleVisibility: .visible) {
                     Button("退出登录", role: .destructive) { Task { await api.logout() } }
                 }
         }
-        .loading(data) { try await api.friends() }
+        .loading(data) { FriendGroup.grouped(try await api.friends()) }
+    }
+
+    private func groupLabel(_ group: FriendGroup, folded: Bool?) -> some View {
+        HStack(spacing: 8) {
+            if let folded {
+                Image(systemName: folded ? "chevron.right" : "chevron.down")
+                    .font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                    .accessibilityHidden(true)
+            }
+            Text(group.title).font(.headline).foregroundStyle(.primary).multilineTextAlignment(.leading)
+            Spacer()
+            Text("\(group.friends.count) 人").font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary).fixedSize()
+        }
+        .textCase(nil)
+        .frame(minHeight: 36)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct ContactRow: View {
+    let friend: Friend
+
+    var body: some View {
+        NavigationLink(value: friend.id) {
+            HStack(spacing: 14) {
+                Avatar(friend: friend)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(friend.displayName).font(.headline)
+                    if let phone = friend.phone, !phone.isEmpty {
+                        Text(phone).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
     }
 }
 
@@ -121,7 +170,7 @@ struct FriendView: View {
                 }
                 paragraph("描述", friend.description)
                 paragraph("备注", friend.notes)
-                paragraph("好友履历", friend.resume)
+                paragraph("认识于", friend.meetingPlace)
             }
         }
         .navigationTitle("联系人详情").navigationBarTitleDisplayMode(.inline)

@@ -39,6 +39,26 @@ enum CoreTests {
         precondition(rows[2].region == "上海")
         print("Contact decoding, sorting, search and region OK")
 
+        let contacts = try decoder.decode([Friend].self, from: Data("""
+        [{"id":1,"name":"陈一","resume":null},
+         {"id":2,"name":"李二","resume":" 海滨大学 "},
+         {"id":3,"name":"林三","resume":"North  Studio"},
+         {"id":4,"name":"陈四","resume":"海滨大学","phone":"138 0000 1234"},
+         {"id":5,"name":"李五","resume":"  "},
+         {"id":6,"name":"刘六","resume":"North Studio"},{"id":7}]
+        """.utf8))
+        let groups = FriendGroup.grouped(contacts)
+        precondition(groups.map(\.title) == ["海滨大学", "North Studio", "未分组"])
+        precondition(groups.map { $0.friends.map(\.id) } == [[2, 4], [3, 6], [1, 5, 7]])
+        func search(_ term: String) -> [Int] {
+            groups.compactMap { $0.matching(term) }.flatMap(\.friends).map(\.id)
+        }
+        precondition(search("大学") == [2, 4] && search("studio") == [3, 6])
+        precondition(search("陈") == [4, 1] && search("0000-1234") == [4])
+        precondition(search("未分组") == [1, 5, 7] && search("不存在").isEmpty)
+        precondition(search("").count == contacts.count && FriendGroup.grouped([]).isEmpty)
+        print("Contact grouping and section search OK")
+
         let portfolio = try decoder.decode(Portfolio.self, from: Data("""
         {"versions":{"images/a_b.png":"abc"},"products":[
           {"name":"游戏","title":"游戏名","genre":"塔防","intro":"守卫防线","tags":["douyin:1"],

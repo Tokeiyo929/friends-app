@@ -4,13 +4,13 @@ export async function friends(sql, request, id) {
   if (request.method === "GET") {
     if (id === null) {
       const rows = await sql.query(`
-        SELECT p.id, p.name, p.phone, p.avatar_url, p.added_at, f.resume
+        SELECT p.id, p.name, p.phone, p.avatar_url, p.added_at, f.resume, f.workplace
         FROM friends f JOIN people p ON p.id = f.id`);
       return json({ friends: rows });
     }
     const [friend] = await sql.query(`
       SELECT p.id, p.name, p.phone, p.province, p.city, p.description,
-             p.avatar_url, p.notes, p.added_at, f.resume
+             p.avatar_url, p.notes, p.added_at, f.resume, f.workplace
       FROM friends f JOIN people p ON p.id = f.id WHERE f.id = $1`, [id]);
     return friend ? json({ friend }) : notFound();
   }
@@ -25,13 +25,18 @@ export async function friends(sql, request, id) {
   const body = await readBody(request);
   if (!body) return error("请求内容无效");
   const fields = ["name", "phone", "notes"].filter((key) => typeof body[key] === "string");
-  const withResume = typeof body.resume === "string";
-  if (!fields.length && !withResume) return error("无可更新字段");
+  const friendFields = ["resume", "workplace"].filter(key => Object.hasOwn(body, key));
+  if (friendFields.some(key => typeof body[key] !== "string")) return error("好友字段格式错误");
+  if (!fields.length && !friendFields.length) return error("无可更新字段");
 
   // 使用同一条语句锁定好友关系并更新两张表，任何一处失败都会回滚。
   const params = [id];
-  const target = withResume
-    ? `UPDATE friends SET resume = $${params.push(body.resume)} WHERE id = $1 RETURNING id`
+  const updates = friendFields.map(key => {
+    const value = key === "workplace" ? body[key].trim() || null : body[key];
+    return `${key} = $${params.push(value)}`;
+  });
+  const target = updates.length
+    ? `UPDATE friends SET ${updates.join(", ")} WHERE id = $1 RETURNING id`
     : "SELECT id FROM friends WHERE id = $1 FOR UPDATE";
   const assignments = fields.map((key) => `${key} = $${params.push(body[key])}`);
   const query = fields.length

@@ -53,7 +53,7 @@ struct ContactsView: View {
         }
         .listStyle(.plain)
         .navigationTitle("联系人")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、学校或公司")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组或工作单位")
         .loading(data) { FriendGroup.grouped(try await api.friends()) }
         .navigationDestination(for: Int.self) { id in
             FriendView(id: id, groups: data) { updated in
@@ -92,6 +92,9 @@ private struct ContactRow: View {
                 Avatar(friend: friend)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(friend.displayName).font(.headline)
+                    if let workplace = friend.workplace, !workplace.isEmpty {
+                        Text(workplace).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    }
                     if let phone = friend.phone, !phone.isEmpty {
                         Text(phone).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -152,21 +155,10 @@ private struct FriendView: View {
                 .frame(maxWidth: .infinity).listRowBackground(Color.clear).ready("detail")
 
                 Section {
-                    Button {
-                        route.friendEditor = friend
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text("认识于").foregroundStyle(.primary)
-                            Spacer()
-                            Text(friend.meetingPlace.isEmpty ? "添加履历" : friend.meetingPlace)
-                                .multilineTextAlignment(.trailing)
-                            Image(systemName: "pencil").accessibilityHidden(true)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityHint("编辑联系人履历")
-                    .disabled(data.loading || groups.loading)
+                    editRow("认识于", value: friend.meetingPlace, placeholder: "添加履历", friend: friend)
+                    editRow("当前工作单位", value: friend.workplace ?? "", placeholder: "添加单位", friend: friend)
                 }
+                .disabled(data.loading || groups.loading)
 
                 if let phone = friend.phone?.trimmed, !phone.isEmpty {
                     Section {
@@ -198,13 +190,27 @@ private struct FriendView: View {
         .toolbar(.hidden, for: .tabBar)
         .loading(data) { try await api.friend(id) }
         .sheet(item: $route.friendEditor) { friend in
-            MeetingPlaceEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace) { updated in
+            FriendEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace,
+                         workplace: friend.workplace ?? "") { updated in
                 data.value = updated
                 saved(updated)
                 route.friendEditor = nil
             }
         }
         .alert("无法拨打电话，请复制号码", isPresented: $callFailed) { Button("好") {} }
+    }
+
+    private func editRow(_ title: String, value: String, placeholder: String, friend: Friend) -> some View {
+        Button { route.friendEditor = friend } label: {
+            HStack(spacing: 10) {
+                Text(title).foregroundStyle(Color.primary).layoutPriority(1)
+                Spacer()
+                Text(value.isEmpty ? placeholder : value).multilineTextAlignment(.trailing)
+                Image(systemName: "pencil").accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint("编辑联系人履历")
     }
 
     @ViewBuilder private func paragraph(_ title: String, _ text: String?) -> some View {
@@ -214,10 +220,11 @@ private struct FriendView: View {
     }
 }
 
-private struct MeetingPlaceEditor: View {
+private struct FriendEditor: View {
     let friend: Friend
     let groups: [FriendGroup]
     @State var draft: String
+    @State var workplace: String
     let saved: (Friend) -> Void
     @Environment(API.self) private var api
     @Environment(\.dismiss) private var dismiss
@@ -225,30 +232,31 @@ private struct MeetingPlaceEditor: View {
     @State private var failure: String?
 
     private var place: String { Friend.normalizedPlace(draft) }
+    private var changed: Bool {
+        place != friend.meetingPlace || workplace.trimmed != (friend.workplace ?? "")
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
-                        TextField("学校、公司或其他认识地点", text: $draft, axis: .vertical)
-                            .lineLimit(1...5)
-                        if !draft.isEmpty {
-                            Button("清空履历", systemImage: "xmark.circle.fill") { draft = "" }
-                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
-                        }
-                    }
+                    field("学校、公司或其他认识地点", text: $draft, clear: "清空履历")
                 } header: {
                     Text("\(friend.displayName) · 认识于")
                 } footer: {
-                    Text(place.isEmpty ? "保存后将移到“未分组”。" : "保存后将按此履历分组。清空后保存可移到“未分组”。")
+                    Text("按认识地点分组，留空表示未分组。")
+                }
+                Section {
+                    field("公司、工作室或其他单位", text: $workplace, clear: "清空工作单位")
+                } header: {
+                    Text("当前工作单位")
                 }
                 if let failure {
                     Text(failure).foregroundStyle(.red).font(.callout)
                 }
                 let choices = groups.filter { !$0.id.isEmpty }
                 if !choices.isEmpty {
-                    Section("已有分组") {
+                    Section("选择认识地点") {
                         ForEach(choices) { group in
                             Button {
                                 draft = group.id
@@ -267,6 +275,7 @@ private struct MeetingPlaceEditor: View {
             }
             .disabled(saving)
             .onChange(of: draft) { failure = nil }
+            .onChange(of: workplace) { failure = nil }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("编辑联系人履历")
             .navigationBarTitleDisplayMode(.inline)
@@ -276,7 +285,7 @@ private struct MeetingPlaceEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() }
-                    else { Button("保存", action: submit).disabled(place == friend.meetingPlace) }
+                    else { Button("保存", action: submit).disabled(!changed) }
                 }
             }
         }
@@ -284,13 +293,23 @@ private struct MeetingPlaceEditor: View {
         .ready("friend-edit")
     }
 
+    private func field(_ prompt: String, text: Binding<String>, clear: String) -> some View {
+        HStack {
+            TextField(prompt, text: text, axis: .vertical).lineLimit(1...5)
+            if !text.wrappedValue.isEmpty {
+                Button(clear, systemImage: "xmark.circle.fill") { text.wrappedValue = "" }
+                    .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+            }
+        }
+    }
+
     private func submit() {
-        guard !saving, place != friend.meetingPlace else { return }
+        guard !saving, changed else { return }
         saving = true
         failure = nil
         Task {
             defer { saving = false }
-            do { saved(try await api.saveMeetingPlace(place, for: friend)) }
+            do { saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace)) }
             catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }

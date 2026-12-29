@@ -2,7 +2,7 @@
 
 原生 iPhone 应用，支持 iOS 17 及以上版本。SwiftUI 客户端提供联系人搜索、详情、拨号和号码复制，支持编辑个人教育和工作经历。作品集展示游戏简介、截图和平台入口。[技术博客](https://friends.tuqingyu.xyz/blog/)在浏览器中独立阅读。数据服务使用 Cloudflare Workers 和 Neon PostgreSQL。
 
-在联系人详情点“认识于”，选择已有分组或输入学校、公司等认识地点。保存成功后列表立即重新分组。清空再保存会将联系人移到“未分组”。该操作只更新当前好友的 `friends.resume`。
+在联系人详情点“认识于”或“当前工作单位”，可以分别填写、修改和清空。联系人按“认识于”分组，留空归入“未分组”。当前工作单位会显示在姓名下方，支持搜索，修改单位不改变分组。
 
 ## 安装和发布
 
@@ -61,6 +61,8 @@ npx wrangler deploy --dry-run
 npm run dev
 ```
 
+在首次部署支持工作单位的 Worker 前，对该环境的 PostgreSQL 执行 `scripts/add_friend_workplace.sql`。它仅增加可空的 `friends.workplace` 列，可重复执行。联系人接口支持通过 PATCH 单独提交 `workplace`，空字符串清空单位，省略字段则保留原值。
+
 `scripts/create_resume_table.mjs` 从环境变量读取 `DATABASE_URL`，默认只检查表结构，传入 `--apply` 才会建表或迁移。旧表迁移会删除 `period` 和 `sort_order`，执行前先备份并核对日期。
 
 `Check Worker` 工作流只测试和预检。首次发布时用 `npx wrangler secret put` 设置 `DATABASE_URL`，确认同一 Cloudflare 账号下的 `aigf-bridge` 已启用机主短信认证并导出 `OwnerLogin`，核对共享表结构后用 `npm run deploy` 部署。IPA 发布不会修改线上 Worker 或数据库。
@@ -73,8 +75,8 @@ npm run dev
 
 | 路径 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/friends` | GET | 返回 id、姓名、电话、头像、添加时间和认识地点，客户端分组展示并支持按组名、姓名或电话搜索 |
-| `/api/friends/:id` | GET、PATCH、DELETE | 详情含地区、描述、备注及好友履历。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
+| `/api/friends` | GET | 返回 id、姓名、电话、头像、添加时间、认识地点和当前工作单位，可按分组、单位、姓名或电话搜索 |
+| `/api/friends/:id` | GET、PATCH、DELETE | 详情含地区、描述、备注、认识地点和当前工作单位。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
 | `/api/resume` | GET、POST | 个人履历按教育和工作分组，同组按开始日期倒序 |
 | `/api/resume/:id` | PUT、DELETE | PUT 提交完整表单，省略结束日期表示至今 |
 | `/blog/portfolio.json` | GET | 公开作品集和图片指纹，客户端不发送登录令牌 |

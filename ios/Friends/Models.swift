@@ -26,7 +26,7 @@ struct Friend: Decodable, Identifiable {
     let id: Int
     let name, phone, avatarUrl, addedAt: String?
     let province, city, description, notes: String?
-    private(set) var resume: String?
+    private(set) var resume, workplace: String?
 
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -48,10 +48,11 @@ struct Friend: Decodable, Identifiable {
         description = text(.description)
         notes = text(.notes)
         resume = text(.resume)
+        workplace = text(.workplace)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, phone, avatarUrl, addedAt, province, city, description, notes, resume
+        case id, name, phone, avatarUrl, addedAt, province, city, description, notes, resume, workplace
     }
 
     var displayName: String {
@@ -67,9 +68,10 @@ struct Friend: Decodable, Identifiable {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    func changingPlace(to text: String) -> Self {
+    func editing(meetingPlace: String? = nil, workplace: String? = nil) -> Self {
         var copy = self
-        copy.resume = Self.normalizedPlace(text)
+        if let meetingPlace { copy.resume = Self.normalizedPlace(meetingPlace) }
+        if let workplace { copy.workplace = workplace.trimmed.isEmpty ? nil : workplace.trimmed }
         return copy
     }
 
@@ -100,6 +102,7 @@ struct Friend: Decodable, Identifiable {
 
     func matches(_ query: String) -> Bool {
         query.isEmpty || displayName.localizedCaseInsensitiveContains(query)
+            || workplace?.localizedCaseInsensitiveContains(query) == true
             || Self.compactNumber(phone ?? "").contains(Self.compactNumber(query))
     }
 
@@ -149,7 +152,7 @@ struct FriendGroup: Identifiable {
     static func regroup(_ groups: [Self], afterSaving friend: Friend) -> [Self] {
         var rows = groups.flatMap(\.friends)
         guard let index = rows.firstIndex(where: { $0.id == friend.id }) else { return groups }
-        rows[index] = rows[index].changingPlace(to: friend.meetingPlace)
+        rows[index] = rows[index].editing(meetingPlace: friend.meetingPlace, workplace: friend.workplace ?? "")
         return grouped(Friend.ordered(rows))
     }
 }

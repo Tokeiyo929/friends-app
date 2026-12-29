@@ -1,5 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { handle } from "../src/worker.js";
 
@@ -30,6 +31,9 @@ before(async () => {
     CREATE TABLE resume (id serial PRIMARY KEY, kind text NOT NULL, start_date text NOT NULL,
       end_date text, title text NOT NULL, subtitle text NOT NULL, detail text NOT NULL);
   `);
+  const migration = readFileSync(new URL("../scripts/add_friend_workplace.sql", import.meta.url), "utf8");
+  await db.exec(migration);
+  await db.exec(migration);
 });
 after(() => db.close());
 
@@ -52,7 +56,7 @@ test("登录校验、无效请求和私有接口鉴权", async () => {
 test("联系人列表精简，详情保留备注，修改仅限好友", async () => {
   const { friends } = await call("/api/friends");
   assert.equal(friends.length, 2);
-  assert.deepEqual(Object.keys(friends[0]).sort(), ["added_at", "avatar_url", "id", "name", "phone", "resume"]);
+  assert.deepEqual(Object.keys(friends[0]).sort(), ["added_at", "avatar_url", "id", "name", "phone", "resume", "workplace"]);
   assert.equal(friends.find(f => f.id === 1).resume, "first");
   assert.equal(friends.find(f => f.id === 3).resume, null);
   assert.equal((await call("/api/friends/1")).friend.notes, "note");
@@ -79,13 +83,29 @@ test("单独编辑或清空认识地点只更新当前好友的履历", async ()
   assert.deepEqual((await call(path)).friend, original);
 });
 
+test("现工作单位可独立修改或清空，与认识地点互不覆盖", async () => {
+  const path = "/api/friends/1";
+  const original = (await call(path)).friend;
+  assert.equal(original.workplace, null);
+  assert.equal((await call(path, "PATCH", { workplace: "单位" }, "bad")).status, 401);
+  assert.equal((await call("/api/friends/2", "PATCH", { workplace: "单位" })).status, 404);
+  assert.equal((await call(path, "PATCH", { workplace: 42, resume: "不可写入" })).status, 400);
+  assert.equal((await call(path, "PATCH", { workplace: "  O'Brien 工作室  " })).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...original, workplace: "O'Brien 工作室" });
+  assert.equal((await call(path, "PATCH", { resume: "海滨大学" })).ok, true);
+  assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).workplace, "O'Brien 工作室");
+  assert.equal((await call(path, "PATCH", { workplace: "  ", resume: original.resume })).ok, true);
+  assert.deepEqual((await call(path)).friend, original);
+});
+
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {
   const log = t.mock.method(console, "error", () => {});
-  const result = await call("/api/friends/1", "PATCH", { name: "invalid", resume: "lost" });
+  const result = await call("/api/friends/1", "PATCH", { name: "invalid", resume: "lost", workplace: "lost" });
   assert.equal(result.status, 500);
   assert.equal(log.mock.calls[0].arguments.at(-1), "23514");
   assert.doesNotMatch(result.error, /people|invalid/);
   assert.notEqual((await call("/api/friends/1")).friend.resume, "lost");
+  assert.equal((await call("/api/friends/1")).friend.workplace, null);
 });
 
 test("删除好友关系不会删除共享人物，也不会误删非好友", async () => {

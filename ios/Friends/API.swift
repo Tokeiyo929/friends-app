@@ -185,9 +185,13 @@ final class API {
         try await request(Detail.self, "api/friends/\(id)").friend
     }
 
-    func saveMeetingPlace(_ text: String, for friend: Friend) async throws -> Friend {
-        let updated = friend.changingPlace(to: text)
-        let body = try JSONEncoder().encode(["resume": updated.meetingPlace])
+    func saveContact(_ friend: Friend, meetingPlace: String? = nil, workplace: String? = nil) async throws -> Friend {
+        let updated = friend.editing(meetingPlace: meetingPlace, workplace: workplace)
+        var changes: [String: String] = [:]
+        if updated.meetingPlace != friend.meetingPlace { changes["resume"] = updated.meetingPlace }
+        if updated.workplace != friend.workplace { changes["workplace"] = updated.workplace ?? "" }
+        guard !changes.isEmpty else { return friend }
+        let body = try JSONEncoder().encode(changes)
         let result = try await request(OK.self, "api/friends/\(friend.id)", method: "PATCH", body: body)
         guard result.ok else { throw ServiceError.invalid }
         return updated

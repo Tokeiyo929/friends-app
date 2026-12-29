@@ -4,7 +4,7 @@ import os
 
 final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
-    private static let place = OSAllocatedUnfairLock(initialState: "海滨大学")
+    private static let profile = OSAllocatedUnfairLock(initialState: ["resume": "海滨大学", "workplace": "远山创意工作室"])
     private static let pending = OSAllocatedUnfairLock<FixtureProtocol?>(initialState: nil)
 
     static var hasPendingResponse: Bool { pending.withLock { $0 != nil } }
@@ -17,8 +17,8 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         if let task { task.client?.urlProtocolDidFinishLoading(task) }
     }
 
-    private var placeJSON: String {
-        let value = Self.place.withLock { $0 }
+    private func profileJSON(_ field: String) -> String {
+        let value = Self.profile.withLock { $0[field] }
         return String(decoding: try! JSONEncoder().encode(value), as: UTF8.self)
     }
 
@@ -106,7 +106,7 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         case ("GET", "/api/friends"):
             return (200, """
             {"friends":[
-                {"id":1,"name":"林晓雨","phone":"138 0000 0123","added_at":"2020-09-01T00:00:00.000Z","resume":\(placeJSON)},
+                {"id":1,"name":"林晓雨","phone":"138 0000 0123","added_at":"2020-09-01T00:00:00.000Z","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace"))},
                 {"id":2,"name":"陈言","phone":"135 0000 0793","avatar_url":"https://example.invalid/missing","resume":" 海滨大学 "},
                 {"id":"3","name":"Alex Chen · 开源社区开发者大会志愿者小组","phone":"+1 202 555 0142","added_at":"2021-04-22T10:20:00Z","resume":"星图科技"},
                 {"id":4,"name":null},{"id":5,"name":"许嘉禾","phone":"186 0000 0306","resume":"星图科技"},
@@ -116,12 +116,14 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             return (200, """
             {"friend":{"id":1,"name":"林晓雨","phone":"138 0000 0123","province":"Fujian","city":"Fuzhou",
               "added_at":"2020-09-01T00:00:00.000Z","description":"产品设计师，喜欢摄影和徒步。",
-              "notes":"大学摄影社同学。\\n下次见面记得带上冲洗好的胶片照片。","resume":\(placeJSON)}}
+              "notes":"大学摄影社同学。\\n下次见面记得带上冲洗好的胶片照片。","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace"))}}
             """)
         case ("PATCH", "/api/friends/1"):
-            let fields = body()
-            guard fields.count == 1, let place = fields["resume"] as? String else { return (400, "{}") }
-            Self.place.withLock { $0 = place }
+            guard let fields = body() as? [String: String], !fields.isEmpty,
+                  fields.keys.allSatisfy({ ["resume", "workplace"].contains($0) }) else { return (400, "{}") }
+            Self.profile.withLock { profile in
+                for (key, value) in fields { profile[key] = value.isEmpty ? nil : value }
+            }
             return (200, #"{"ok":true}"#)
         case ("GET", "/api/friends/2"):
             return (200, "{}")

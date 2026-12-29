@@ -156,10 +156,14 @@ enum Automation {
         try check(try await api.save(entry).endDate == "2025", "update")
         try await api.delete(entry.id)
 
-        let old = Task { try await api.friend(3) }
-        try await Task.sleep(for: .milliseconds(50))
-        await api.logout()
-        try check(!api.loggedIn, "logout")
+        let old = Task { try await api.friend(4) }
+        try await wait("pending detail") { FixtureProtocol.hasPendingResponse }
+        do {
+            _ = try await api.friend(5)
+            throw ServiceError(error: "expected session expiry")
+        } catch is CancellationError {}
+        try check(!api.loggedIn && api.notice != nil, "expired session")
+        FixtureProtocol.finishPendingResponse()
         do {
             _ = try await old.value
             throw ServiceError(error: "accepted stale response")
@@ -169,7 +173,11 @@ enum Automation {
             _ = try await api.friends()
             throw ServiceError(error: "expected 401")
         } catch is CancellationError {}
-        try check(!api.loggedIn && api.notice != nil, "401 logout")
+        try check(!api.loggedIn && api.notice != nil, "401 from list")
+        try await api.login(phone: phone, code: "012345")
+        try check(api.loggedIn && api.notice == nil, "sign in again after expiry")
+        try check(FixtureProtocol.requests(ServiceURL.base.appendingPathComponent("auth/logout")) == 0,
+                  "unexpected session revocation")
     }
 }
 #endif

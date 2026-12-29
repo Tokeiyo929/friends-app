@@ -105,7 +105,7 @@ final class API {
         guard !(privateRoute || auth) || generation == stamp else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw ServiceError.invalid }
         if privateRoute && http.statusCode == 401 {
-            clearSession(expired: true)
+            expireSession()
             throw CancellationError()
         }
         let decoder = JSONDecoder()
@@ -152,30 +152,24 @@ final class API {
         guard result.ok, SMSLogin.validToken(result.token) else { throw ServiceError.invalid }
         if persistent {
             do { try Keychain.replace(with: result.token) }
-            catch { await revoke(result.token); throw error }
+            catch { await revokeUnsavedToken(result.token); throw error }
         }
         token = result.token
         generation += 1
         notice = nil
     }
 
-    private func clearSession(expired: Bool) {
+    private func expireSession() {
         token = nil
         generation += 1
-        notice = expired ? "登录已失效，请重新登录" : nil
+        notice = "登录已失效，请重新登录"
         if persistent {
             do { try Keychain.replace(with: nil) }
             catch { notice = error.localizedDescription }
         }
     }
 
-    func logout() async {
-        guard let token else { return }
-        clearSession(expired: false)
-        await revoke(token)
-    }
-
-    private func revoke(_ token: String) async {
+    private func revokeUnsavedToken(_ token: String) async {
         var request = URLRequest(url: ServiceURL.base.appendingPathComponent("auth/logout"), timeoutInterval: 10)
         request.httpMethod = "POST"
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")

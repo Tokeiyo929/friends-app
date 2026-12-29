@@ -5,6 +5,17 @@ import os
 final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
     private static let place = OSAllocatedUnfairLock(initialState: "海滨大学")
+    private static let pending = OSAllocatedUnfairLock<FixtureProtocol?>(initialState: nil)
+
+    static var hasPendingResponse: Bool { pending.withLock { $0 != nil } }
+
+    static func finishPendingResponse() {
+        let task = pending.withLock { value in
+            defer { value = nil }
+            return value
+        }
+        if let task { task.client?.urlProtocolDidFinishLoading(task) }
+    }
 
     private var placeJSON: String {
         let value = Self.place.withLock { $0 }
@@ -30,7 +41,7 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         let authorization = request.value(forHTTPHeaderField: "Authorization")
         let path = url.path
         Self.counts.withLock { $0[path, default: 0] += 1 }
-        let auth = path.hasPrefix("/api/") || path == "/auth/logout"
+        let auth = path.hasPrefix("/api/")
         let response: (Int, String)
         if auth && authorization != "Bearer " + String(repeating: "a", count: 64) {
             response = (401, #"{"error":"未登录"}"#)
@@ -56,6 +67,11 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
                                    headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(response.1.utf8))
+        // 等到另一个请求收到 401 后再完成这次请求，验证旧响应会被丢弃。
+        if path == "/api/friends/4" && response.0 == 200 {
+            Self.pending.withLock { $0 = self }
+            return
+        }
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -87,8 +103,6 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
                   ["012345", "999999"].contains(code) else { return (401, #"{"ok":false}"#) }
             let value = String(repeating: code == "012345" ? "a" : "b", count: 64)
             return (200, #"{"ok":true,"token":"\#(value)"}"#)
-        case ("POST", "/auth/logout"):
-            return (200, #"{"ok":true}"#)
         case ("GET", "/api/friends"):
             return (200, """
             {"friends":[
@@ -112,8 +126,11 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         case ("GET", "/api/friends/2"):
             return (200, "{}")
         case ("GET", "/api/friends/3"):
-            Thread.sleep(forTimeInterval: 0.25)
-            return (200, #"{"friend":{"id":3,"name":"旧会话"}}"#)
+            return (200, #"{"friend":{"id":3,"name":"测试联系人"}}"#)
+        case ("GET", "/api/friends/4"):
+            return (200, #"{"friend":{"id":4,"name":"旧会话"}}"#)
+        case ("GET", "/api/friends/5"):
+            return (401, #"{"error":"登录已失效"}"#)
         case ("GET", "/api/resume"):
             return (200, """
             {"resume":[

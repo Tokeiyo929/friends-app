@@ -5,7 +5,6 @@ struct ContactsView: View {
     @State private var data = Resource<[FriendGroup]>()
     @State private var query = ""
     @State private var collapsed: Set<String> = []
-    @State private var confirmLogout = false
 
     var body: some View {
         List {
@@ -55,12 +54,6 @@ struct ContactsView: View {
         .listStyle(.plain)
         .navigationTitle("联系人")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、学校或公司")
-        .toolbar {
-            Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right") { confirmLogout = true }
-                .confirmationDialog("退出后需要重新获取短信验证码", isPresented: $confirmLogout, titleVisibility: .visible) {
-                    Button("退出登录", role: .destructive) { Task { await api.logout() } }
-                }
-        }
         .loading(data) { FriendGroup.grouped(try await api.friends()) }
         .navigationDestination(for: Int.self) { id in
             FriendView(id: id, groups: data) { updated in

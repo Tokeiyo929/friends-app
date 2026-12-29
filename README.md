@@ -67,7 +67,7 @@ npm run dev
 
 ## API 约定
 
-`POST /auth/send` 接收 `{"phone":"+86…"}`，`POST /auth/verify` 另收字符串 `code`，校验成功后返回 `token`。私有 `/api/` 请求及 `POST /auth/logout` 使用 `Authorization: Bearer <token>`。iOS 只将会话令牌保存在本机钥匙串，收到私有接口的 401 后清除会话及私有页面数据。主动退出会立即清除本地会话并请求服务端撤销。离线时无法立即撤销，旧会话会在下次登录时失效，最长期限为 180 天。
+`POST /auth/send` 接收 `{"phone":"+86…"}`，`POST /auth/verify` 另收字符串 `code`，校验成功后返回 `token`。私有 `/api/` 请求使用 `Authorization: Bearer <token>`。App 不提供手动登出入口。会话令牌仅保存在本机钥匙串中，最长期限为 180 天。私有接口返回 401 时，App 清除失效会话及私有页面数据，提示重新登录。仅在登录时钥匙串保存失败的情况下，App 才会调用 `POST /auth/logout` 撤销未能保存的新令牌。
 
 `OWNER_LOGIN` 是跨 Worker 的 Durable Object 绑定。机主号码和阿里云凭据由知序管理，朋友使用独立实例 `friends-app:owner:v1` 保存发送限额、验证码挑战和会话摘要。更换机主时同步更换实例名以作废旧会话。绑定不可用时私有请求返回 503。不要把机主号码、短信密钥或真实令牌放入源码、构建参数或测试。
 

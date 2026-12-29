@@ -35,8 +35,14 @@ enum CoreTests {
         precondition(Friend.ordered(rows).map(\.id) == [3, 2, 1])
         precondition(rows[0].displayName == "未命名" && rows[0].initial == "#")
         precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
-        precondition(rows[0].dialURL == nil && rows[1].dialURL?.absoluteString == "tel:+1381234")
-        precondition(rows[2].region == "上海")
+        precondition(rows[1].phone == "+1 (38) 12-34" && rows[1].matches("1381234"))
+        precondition(rows[2].region == "上海" && rows[2].matches("上海"))
+        let district = rows[2].editing(province: " 上海 ", city: " 黄浦 ")
+        precondition(district.province == "Shanghai" && district.region == "上海 · 黄浦")
+        let cityOnly = district.editing(province: " ")
+        precondition(cityOnly.province == nil && cityOnly.region == "黄浦")
+        precondition(cityOnly.editing(city: "").region.isEmpty)
+        precondition(rows[0].editing(province: "江西").region == "江西")
         print("Contact decoding, sorting, search and region OK")
 
         let contacts = try decoder.decode([Friend].self, from: Data("""

@@ -25,8 +25,8 @@ enum SMSLogin {
 struct Friend: Decodable, Identifiable {
     let id: Int
     let name, phone, avatarUrl, addedAt: String?
-    let province, city, description, notes: String?
-    private(set) var resume, workplace: String?
+    let description, notes: String?
+    private(set) var resume, workplace, province, city: String?
 
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -68,10 +68,18 @@ struct Friend: Decodable, Identifiable {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    func editing(meetingPlace: String? = nil, workplace: String? = nil) -> Self {
+    func editing(meetingPlace: String? = nil, workplace: String? = nil,
+                 province: String? = nil, city: String? = nil) -> Self {
         var copy = self
         if let meetingPlace { copy.resume = Self.normalizedPlace(meetingPlace) }
         if let workplace { copy.workplace = workplace.trimmed.isEmpty ? nil : workplace.trimmed }
+        // 表单显示中文地名，未改动时保留共享资料里的原始值。
+        if let value = province?.trimmed, value != provinceLabel {
+            copy.province = value.isEmpty ? nil : value
+        }
+        if let value = city?.trimmed, value != cityLabel {
+            copy.city = value.isEmpty ? nil : value
+        }
         return copy
     }
 
@@ -80,9 +88,11 @@ struct Friend: Decodable, Identifiable {
         return String(letter).uppercased()
     }
 
+    var provinceLabel: String { province.map { regionNames[$0] ?? $0 } ?? "" }
+    var cityLabel: String { city.map { regionNames[$0] ?? $0 } ?? "" }
+
     var region: String {
-        let parts = [province, city].compactMap { $0?.trimmed }
-            .filter { !$0.isEmpty }.map { regionNames[$0] ?? $0 }
+        let parts = [provinceLabel, cityLabel].filter { !$0.isEmpty }
         return parts.first == parts.last ? (parts.first ?? "") : parts.joined(separator: " · ")
     }
 
@@ -103,18 +113,12 @@ struct Friend: Decodable, Identifiable {
     func matches(_ query: String) -> Bool {
         query.isEmpty || displayName.localizedCaseInsensitiveContains(query)
             || workplace?.localizedCaseInsensitiveContains(query) == true
+            || region.localizedCaseInsensitiveContains(query)
             || Self.compactNumber(phone ?? "").contains(Self.compactNumber(query))
     }
 
     private static func compactNumber(_ text: String) -> String {
         text.filter { !$0.isWhitespace && !"()（）-".contains($0) }
-    }
-
-    var dialURL: URL? {
-        let number = Self.compactNumber(phone ?? "")
-        let digits = number.hasPrefix("+") ? number.dropFirst() : number[...]
-        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-        return URL(string: "tel:" + number)
     }
 }
 
@@ -152,7 +156,8 @@ struct FriendGroup: Identifiable {
     static func regroup(_ groups: [Self], afterSaving friend: Friend) -> [Self] {
         var rows = groups.flatMap(\.friends)
         guard let index = rows.firstIndex(where: { $0.id == friend.id }) else { return groups }
-        rows[index] = rows[index].editing(meetingPlace: friend.meetingPlace, workplace: friend.workplace ?? "")
+        rows[index] = rows[index].editing(meetingPlace: friend.meetingPlace, workplace: friend.workplace ?? "",
+                                          province: friend.province ?? "", city: friend.city ?? "")
         return grouped(Friend.ordered(rows))
     }
 }

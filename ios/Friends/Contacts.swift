@@ -53,7 +53,7 @@ struct ContactsView: View {
         }
         .listStyle(.plain)
         .navigationTitle("联系人")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组或工作单位")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组、单位或地区")
         .loading(data) { FriendGroup.grouped(try await api.friends()) }
         .navigationDestination(for: Int.self) { id in
             FriendView(id: id, groups: data) { updated in
@@ -91,7 +91,13 @@ private struct ContactRow: View {
             HStack(spacing: 14) {
                 Avatar(friend: friend)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(friend.displayName).font(.headline)
+                    HStack {
+                        Text(friend.displayName).font(.headline).layoutPriority(1)
+                        if !friend.region.isEmpty {
+                            Spacer()
+                            Text(friend.region).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
                     if let workplace = friend.workplace, !workplace.isEmpty {
                         Text(workplace).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     }
@@ -139,10 +145,7 @@ private struct FriendView: View {
     let saved: (Friend) -> Void
     @Environment(Routes.self) private var route
     @Environment(API.self) private var api
-    @Environment(\.openURL) private var openURL
     @State private var data = Resource<Friend>()
-    @State private var copied = false
-    @State private var callFailed = false
 
     var body: some View {
         @Bindable var route = route
@@ -157,27 +160,14 @@ private struct FriendView: View {
                 Section {
                     editRow("认识于", value: friend.meetingPlace, placeholder: "添加履历", friend: friend)
                     editRow("当前工作单位", value: friend.workplace ?? "", placeholder: "添加单位", friend: friend)
+                    editRow("地区", value: friend.region, placeholder: "添加地区", friend: friend)
                 }
                 .disabled(data.loading || groups.loading)
 
-                if let phone = friend.phone?.trimmed, !phone.isEmpty {
-                    Section {
-                        LabeledContent("电话", value: phone).textSelection(.enabled)
-                        Button("拨打电话", systemImage: "phone") {
-                            guard let url = friend.dialURL else {
-                                callFailed = true
-                                return
-                            }
-                            openURL(url) { success in callFailed = !success }
-                        }
-                        Button(copied ? "已复制" : "复制号码", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                            UIPasteboard.general.string = phone
-                            copied = true
-                        }
-                    }
-                }
                 Section {
-                    if !friend.region.isEmpty { LabeledContent("地区", value: friend.region) }
+                    if let phone = friend.phone, !phone.isEmpty {
+                        LabeledContent("电话", value: phone)
+                    }
                     if let date = friend.added {
                         LabeledContent("添加时间") { Text(date, style: .date) }
                     }
@@ -191,13 +181,13 @@ private struct FriendView: View {
         .loading(data) { try await api.friend(id) }
         .sheet(item: $route.friendEditor) { friend in
             FriendEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace,
-                         workplace: friend.workplace ?? "") { updated in
+                         workplace: friend.workplace ?? "", province: friend.provinceLabel,
+                         city: friend.cityLabel) { updated in
                 data.value = updated
                 saved(updated)
                 route.friendEditor = nil
             }
         }
-        .alert("无法拨打电话，请复制号码", isPresented: $callFailed) { Button("好") {} }
     }
 
     private func editRow(_ title: String, value: String, placeholder: String, friend: Friend) -> some View {
@@ -210,7 +200,7 @@ private struct FriendView: View {
             }
             .contentShape(Rectangle())
         }
-        .accessibilityHint("编辑联系人履历")
+        .accessibilityHint("编辑联系人")
     }
 
     @ViewBuilder private func paragraph(_ title: String, _ text: String?) -> some View {
@@ -225,6 +215,8 @@ private struct FriendEditor: View {
     let groups: [FriendGroup]
     @State var draft: String
     @State var workplace: String
+    @State var province: String
+    @State var city: String
     let saved: (Friend) -> Void
     @Environment(API.self) private var api
     @Environment(\.dismiss) private var dismiss
@@ -234,6 +226,7 @@ private struct FriendEditor: View {
     private var place: String { Friend.normalizedPlace(draft) }
     private var changed: Bool {
         place != friend.meetingPlace || workplace.trimmed != (friend.workplace ?? "")
+            || province.trimmed != friend.provinceLabel || city.trimmed != friend.cityLabel
     }
 
     var body: some View {
@@ -251,6 +244,15 @@ private struct FriendEditor: View {
                 } header: {
                     Text("当前工作单位")
                 }
+                Section("地区") {
+                    LabeledContent("省份") {
+                        field("省、直辖市或自治区", text: $province, clear: "清空省份")
+                    }
+                    LabeledContent("城市") {
+                        field("城市或区县", text: $city, clear: "清空城市")
+                    }
+                }
+                .multilineTextAlignment(.trailing)
                 if let failure {
                     Text(failure).foregroundStyle(.red).font(.callout)
                 }
@@ -276,8 +278,10 @@ private struct FriendEditor: View {
             .disabled(saving)
             .onChange(of: draft) { failure = nil }
             .onChange(of: workplace) { failure = nil }
+            .onChange(of: province) { failure = nil }
+            .onChange(of: city) { failure = nil }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("编辑联系人履历")
+            .navigationTitle("编辑联系人")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -309,7 +313,10 @@ private struct FriendEditor: View {
         failure = nil
         Task {
             defer { saving = false }
-            do { saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace)) }
+            do {
+                saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace,
+                                                province: province, city: city))
+            }
             catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }

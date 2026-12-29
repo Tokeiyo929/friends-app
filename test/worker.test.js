@@ -57,7 +57,7 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   const { friends } = await call("/api/friends");
   assert.equal(friends.length, 2);
   assert.deepEqual(Object.keys(friends[0]).sort(),
-    ["added_at", "avatar_url", "city", "id", "name", "phone", "province", "resume", "workplace"]);
+    ["added_at", "avatar_url", "city", "id", "name", "phone", "resume", "workplace"]);
   assert.equal(friends.find(f => f.id === 1).resume, "first");
   assert.equal(friends.find(f => f.id === 3).resume, null);
   assert.equal((await call("/api/friends/1")).friend.notes, "note");
@@ -99,26 +99,30 @@ test("现工作单位可独立修改或清空，与认识地点互不覆盖", as
   assert.deepEqual((await call(path)).friend, original);
 });
 
-test("地区可单独编辑、与工作单位一起保存或分开清空", async () => {
+test("仅编辑和清空城市，不返回或改写共享省份", async () => {
   const path = "/api/friends/1";
+  await sql.query("UPDATE people SET province = '江西' WHERE id = 1");
   const original = (await call(path)).friend;
+  assert.equal(Object.hasOwn(original, "province"), false);
   assert.equal((await call(path, "PATCH", { city: "错误" }, "bad")).status, 401);
-  assert.equal((await call("/api/friends/2", "PATCH", { province: "错误" })).status, 404);
-  assert.equal((await sql.query("SELECT province FROM people WHERE id = 2"))[0].province, null);
-  for (const invalid of [{ province: null }, { city: [] }, { city: 5 }]) {
+  assert.equal((await call("/api/friends/2", "PATCH", { city: "错误" })).status, 404);
+  assert.equal((await sql.query("SELECT city FROM people WHERE id = 2"))[0].city, null);
+  assert.equal((await call(path, "PATCH", { province: "错误" })).status, 400);
+  for (const invalid of [{ city: null }, { city: [] }, { city: 5 }]) {
     assert.equal((await call(path, "PATCH", { ...invalid, resume: "错误" })).status, 400);
   }
   assert.deepEqual((await call(path)).friend, original);
-  const next = { ...original, province: "江西", city: "南昌", workplace: "工作室" };
-  assert.equal((await call(path, "PATCH", { province: " 江西 ", city: " 南昌  ", workplace: "工作室" })).ok, true);
+  const next = { ...original, city: "南昌", workplace: "工作室" };
+  assert.equal((await call(path, "PATCH", { city: " 南昌  ", workplace: "工作室" })).ok, true);
   assert.deepEqual((await call(path)).friend, next);
   assert.equal((await call(path, "PATCH", { city: "宜春" })).ok, true);
   const row = (await call("/api/friends")).friends.find(f => f.id === 1);
-  assert.deepEqual([row.province, row.city], ["江西", "宜春"]);
-  assert.equal((await call(path, "PATCH", { province: "  " })).ok, true);
-  assert.deepEqual((await call(path)).friend, { ...next, province: null, city: "宜春" });
-  assert.equal((await call(path, "PATCH", { city: "", workplace: "" })).ok, true);
+  assert.equal(row.city, "宜春");
+  assert.equal((await call(path, "PATCH", { city: "  " })).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...next, city: null });
+  assert.equal((await call(path, "PATCH", { workplace: "" })).ok, true);
   assert.deepEqual((await call(path)).friend, original);
+  assert.equal((await sql.query("SELECT province FROM people WHERE id = 1"))[0].province, "江西");
 });
 
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {

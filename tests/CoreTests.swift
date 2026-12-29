@@ -36,14 +36,18 @@ enum CoreTests {
         precondition(rows[0].displayName == "未命名" && rows[0].initial == "#")
         precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
         precondition(rows[1].phone == "+1 (38) 12-34" && rows[1].matches("1381234"))
-        precondition(rows[2].region == "上海" && rows[2].matches("上海"))
-        let district = rows[2].editing(province: " 上海 ", city: " 黄浦 ")
-        precondition(district.province == "Shanghai" && district.region == "上海 · 黄浦")
-        let cityOnly = district.editing(province: " ")
-        precondition(cityOnly.province == nil && cityOnly.region == "黄浦")
-        precondition(cityOnly.editing(city: "").region.isEmpty)
-        precondition(rows[0].editing(province: "江西").region == "江西")
-        print("Contact decoding, sorting, search and region OK")
+        precondition(rows[2].cityLabel == "上海" && rows[2].matches("上海"))
+        precondition(rows[2].editing(city: " 上海 ").city == "Shanghai")
+        let cities = try decoder.decode([Friend].self, from: Data("""
+        [{"id":4,"province":"江西","city":"Nanchang"},{"id":5,"province":"江西","city":"宜春"},
+         {"id":6,"province":"江西"}]
+        """.utf8))
+        precondition(cities.filter { $0.matches("南昌") }.map(\.id) == [4])
+        precondition(cities.allSatisfy { !$0.matches("江西") })
+        precondition(cities[2].cityLabel.isEmpty)
+        let relocated = cities[2].editing(city: " 赣州 ")
+        precondition(relocated.cityLabel == "赣州" && relocated.editing(city: "").cityLabel.isEmpty)
+        print("Contact decoding, sorting, search and city OK")
 
         let contacts = try decoder.decode([Friend].self, from: Data("""
         [{"id":1,"name":"陈一","resume":null},

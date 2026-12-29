@@ -53,7 +53,7 @@ struct ContactsView: View {
         }
         .listStyle(.plain)
         .navigationTitle("联系人")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组、单位或地区")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组、单位或城市")
         .loading(data) { FriendGroup.grouped(try await api.friends()) }
         .navigationDestination(for: Int.self) { id in
             FriendView(id: id, groups: data) { updated in
@@ -93,9 +93,9 @@ private struct ContactRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(friend.displayName).font(.headline).layoutPriority(1)
-                        if !friend.region.isEmpty {
+                        if !friend.cityLabel.isEmpty {
                             Spacer()
-                            Text(friend.region).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text(friend.cityLabel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     if let workplace = friend.workplace, !workplace.isEmpty {
@@ -160,7 +160,7 @@ private struct FriendView: View {
                 Section {
                     editRow("认识于", value: friend.meetingPlace, placeholder: "添加履历", friend: friend)
                     editRow("当前工作单位", value: friend.workplace ?? "", placeholder: "添加单位", friend: friend)
-                    editRow("地区", value: friend.region, placeholder: "添加地区", friend: friend)
+                    editRow("城市", value: friend.cityLabel, placeholder: "添加城市", friend: friend)
                 }
                 .disabled(data.loading || groups.loading)
 
@@ -181,8 +181,7 @@ private struct FriendView: View {
         .loading(data) { try await api.friend(id) }
         .sheet(item: $route.friendEditor) { friend in
             FriendEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace,
-                         workplace: friend.workplace ?? "", province: friend.provinceLabel,
-                         city: friend.cityLabel) { updated in
+                         workplace: friend.workplace ?? "", city: friend.cityLabel) { updated in
                 data.value = updated
                 saved(updated)
                 route.friendEditor = nil
@@ -215,7 +214,6 @@ private struct FriendEditor: View {
     let groups: [FriendGroup]
     @State var draft: String
     @State var workplace: String
-    @State var province: String
     @State var city: String
     let saved: (Friend) -> Void
     @Environment(API.self) private var api
@@ -226,7 +224,7 @@ private struct FriendEditor: View {
     private var place: String { Friend.normalizedPlace(draft) }
     private var changed: Bool {
         place != friend.meetingPlace || workplace.trimmed != (friend.workplace ?? "")
-            || province.trimmed != friend.provinceLabel || city.trimmed != friend.cityLabel
+            || city.trimmed != friend.cityLabel
     }
 
     var body: some View {
@@ -244,15 +242,9 @@ private struct FriendEditor: View {
                 } header: {
                     Text("当前工作单位")
                 }
-                Section("地区") {
-                    LabeledContent("省份") {
-                        field("省、直辖市或自治区", text: $province, clear: "清空省份")
-                    }
-                    LabeledContent("城市") {
-                        field("城市或区县", text: $city, clear: "清空城市")
-                    }
+                Section("城市") {
+                    field("所在城市", text: $city, clear: "清空城市")
                 }
-                .multilineTextAlignment(.trailing)
                 if let failure {
                     Text(failure).foregroundStyle(.red).font(.callout)
                 }
@@ -278,7 +270,6 @@ private struct FriendEditor: View {
             .disabled(saving)
             .onChange(of: draft) { failure = nil }
             .onChange(of: workplace) { failure = nil }
-            .onChange(of: province) { failure = nil }
             .onChange(of: city) { failure = nil }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("编辑联系人")
@@ -314,10 +305,8 @@ private struct FriendEditor: View {
         Task {
             defer { saving = false }
             do {
-                saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace,
-                                                province: province, city: city))
-            }
-            catch is CancellationError {} catch { failure = error.localizedDescription }
+                saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace, city: city))
+            } catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }
 }

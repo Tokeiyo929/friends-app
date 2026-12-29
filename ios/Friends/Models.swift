@@ -26,7 +26,7 @@ struct Friend: Decodable, Identifiable {
     let id: Int
     let name, phone, avatarUrl, addedAt: String?
     let description, notes: String?
-    private(set) var resume, workplace, province, city: String?
+    private(set) var resume, workplace, city: String?
 
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -43,7 +43,6 @@ struct Friend: Decodable, Identifiable {
         phone = text(.phone)
         avatarUrl = text(.avatarUrl)
         addedAt = text(.addedAt)
-        province = text(.province)
         city = text(.city)
         description = text(.description)
         notes = text(.notes)
@@ -52,7 +51,7 @@ struct Friend: Decodable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, phone, avatarUrl, addedAt, province, city, description, notes, resume, workplace
+        case id, name, phone, avatarUrl, addedAt, city, description, notes, resume, workplace
     }
 
     var displayName: String {
@@ -68,15 +67,11 @@ struct Friend: Decodable, Identifiable {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    func editing(meetingPlace: String? = nil, workplace: String? = nil,
-                 province: String? = nil, city: String? = nil) -> Self {
+    func editing(meetingPlace: String? = nil, workplace: String? = nil, city: String? = nil) -> Self {
         var copy = self
         if let meetingPlace { copy.resume = Self.normalizedPlace(meetingPlace) }
         if let workplace { copy.workplace = workplace.trimmed.isEmpty ? nil : workplace.trimmed }
         // 表单显示中文地名，未改动时保留共享资料里的原始值。
-        if let value = province?.trimmed, value != provinceLabel {
-            copy.province = value.isEmpty ? nil : value
-        }
         if let value = city?.trimmed, value != cityLabel {
             copy.city = value.isEmpty ? nil : value
         }
@@ -88,13 +83,7 @@ struct Friend: Decodable, Identifiable {
         return String(letter).uppercased()
     }
 
-    var provinceLabel: String { province.map { regionNames[$0] ?? $0 } ?? "" }
     var cityLabel: String { city.map { regionNames[$0] ?? $0 } ?? "" }
-
-    var region: String {
-        let parts = [provinceLabel, cityLabel].filter { !$0.isEmpty }
-        return parts.first == parts.last ? (parts.first ?? "") : parts.joined(separator: " · ")
-    }
 
     var added: Date? {
         guard let addedAt else { return nil }
@@ -113,7 +102,7 @@ struct Friend: Decodable, Identifiable {
     func matches(_ query: String) -> Bool {
         query.isEmpty || displayName.localizedCaseInsensitiveContains(query)
             || workplace?.localizedCaseInsensitiveContains(query) == true
-            || region.localizedCaseInsensitiveContains(query)
+            || cityLabel.localizedCaseInsensitiveContains(query)
             || Self.compactNumber(phone ?? "").contains(Self.compactNumber(query))
     }
 
@@ -157,7 +146,7 @@ struct FriendGroup: Identifiable {
         var rows = groups.flatMap(\.friends)
         guard let index = rows.firstIndex(where: { $0.id == friend.id }) else { return groups }
         rows[index] = rows[index].editing(meetingPlace: friend.meetingPlace, workplace: friend.workplace ?? "",
-                                          province: friend.province ?? "", city: friend.city ?? "")
+                                          city: friend.city ?? "")
         return grouped(Friend.ordered(rows))
     }
 }

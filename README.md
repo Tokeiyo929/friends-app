@@ -63,7 +63,7 @@ npm run dev
 
 在首次部署支持工作单位的 Worker 前，对该环境的 PostgreSQL 执行 `scripts/add_friend_workplace.sql`。它仅增加可空的 `friends.workplace` 列，可重复执行。
 
-在联系人详情点“地区”，可分别填写省份和城市。地区沿用与 contacts-app 共享的 `people.province` 和 `people.city`，无需迁移。PATCH 可以单独或一起提交 `province`、`city`、`workplace`，空字符串清空对应字段，省略则保留原值。修改地区不会改变认识地点分组。
+在联系人详情点“城市”，填写或清空所在城市。城市沿用与 contacts-app 共享的 `people.city`。联系人接口不读取或修改 `people.province`。PATCH 可以单独或一起提交 `city`、`workplace`，空字符串清空对应字段，省略则保留原值。修改城市不会改变认识地点分组。
 
 `scripts/create_resume_table.mjs` 从环境变量读取 `DATABASE_URL`，默认只检查表结构，传入 `--apply` 才会建表或迁移。旧表迁移会删除 `period` 和 `sort_order`，执行前先备份并核对日期。
 
@@ -77,8 +77,8 @@ npm run dev
 
 | 路径 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/friends` | GET | 返回 id、姓名、电话、头像、添加时间、认识地点、当前工作单位和地区，App 可按分组、单位、地区、姓名或电话搜索 |
-| `/api/friends/:id` | GET、PATCH、DELETE | 详情含地区、描述、备注、认识地点和当前工作单位。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
+| `/api/friends` | GET | 返回 id、姓名、电话、头像、添加时间、认识地点、当前工作单位和城市，App 可按分组、单位、城市、姓名或电话搜索 |
+| `/api/friends/:id` | GET、PATCH、DELETE | 详情含城市、描述、备注、认识地点和当前工作单位。修改仅限好友，删除只解除好友关系，保留共享的 people 行 |
 | `/api/resume` | GET、POST | 个人履历按教育和工作分组，同组按开始日期倒序 |
 | `/api/resume/:id` | PUT、DELETE | PUT 提交完整表单，省略结束日期表示至今 |
 | `/blog/portfolio.json` | GET | 公开作品集和图片指纹，客户端不发送登录令牌 |

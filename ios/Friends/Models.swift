@@ -131,21 +131,32 @@ struct FriendGroup: Identifiable {
                 result.append(Self(id: key, friends: [friend]))
             }
         }
-        // 地域只决定组织的排列顺序。每个组织计一次，不按人数或现居城市排序。
-        var byCity: [String: [Self]] = [:]
-        var cityOrder: [String] = []
+        // 组织所在地只决定组序，与联系人的现居城市无关。
+        var cityIndices: [String: Int] = [:]
+        var cities: [(groups: [Self], memberCount: Int)] = []
         var unknown: [Self] = []
         for group in result {
             guard let city = placeCities[group.id] ?? organizationCity(group.id) else {
                 unknown.append(group)
                 continue
             }
-            if byCity[city] == nil { cityOrder.append(city) }
-            byCity[city, default: []].append(group)
+            let index = cityIndices[city] ?? cities.count
+            if index == cities.count {
+                cityIndices[city] = index
+                cities.append(([], 0))
+            }
+            cities[index].groups.append(group)
+            cities[index].memberCount += group.friends.count
         }
-        // 稳定排序，数量相同的城市和同城组织均保留首次出现的先后顺序。
-        cityOrder.sort { (byCity[$0]?.count ?? 0) > (byCity[$1]?.count ?? 0) }
-        var ordered = cityOrder.flatMap { byCity[$0] ?? [] } + unknown
+        // 城市先比组织数，再比总人数。同城按组织人数排序，平局保留首次出现顺序。
+        cities.sort { a, b in
+            if a.groups.count != b.groups.count { return a.groups.count > b.groups.count }
+            return a.memberCount > b.memberCount
+        }
+        var ordered = cities.flatMap { city in
+            city.groups.sorted { $0.friends.count > $1.friends.count }
+        }
+        ordered.append(contentsOf: unknown)
         if !ungrouped.isEmpty { ordered.append(Self(id: "", friends: ungrouped)) }
         return ordered
     }

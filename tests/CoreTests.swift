@@ -103,6 +103,28 @@ enum CoreTests {
         precondition(FriendGroup.regroup(tied, afterSaving: locations[4], placeCities: overrides).map(\.id) == ranked.map(\.id))
         print("Flat organization ranking by city OK")
 
+        // 单组织城市比人数。同城内即使人数较少的组织先出现，也应让人数较多的排在前面。
+        let places = ["上海星河", "南昌青山学校", "广州青禾", "广州青禾", "南昌青山学校",
+                      "南昌云帆", "南昌云帆", "南昌云帆"] + Array(repeating: "福州海风", count: 8)
+        let records = places.enumerated().map { ["id": String($0.offset + 1), "resume": $0.element] }
+        let members = try decoder.decode([Friend].self, from: JSONEncoder().encode(records))
+        let bySize = FriendGroup.grouped(members)
+        precondition(bySize.map(\.title) == ["南昌云帆", "南昌青山学校", "福州海风", "广州青禾", "上海星河"])
+        precondition(bySize.map { $0.friends.count } == [3, 2, 8, 2, 1])
+        precondition(bySize[0].friends.map(\.id) == [6, 7, 8])
+        let switched = FriendGroup.regroup(bySize, afterSaving: members[5].editing(meetingPlace: "南昌青山学校"))
+        precondition(switched.prefix(2).map(\.title) == ["南昌青山学校", "南昌云帆"])
+
+        // 两座城市各有两个组织时，按总人数比较，即使另一座城市有更大的单个组织。
+        let paired = ["广州星河", "广州星河", "广州星河", "广州星河", "广州青禾",
+                      "南昌云帆", "南昌云帆", "南昌云帆", "南昌青山学校", "南昌青山学校", "南昌青山学校"]
+        let peers = zip(members, paired).map { $0.editing(meetingPlace: $1) }
+        let byTotal = FriendGroup.grouped(peers)
+        precondition(byTotal.map(\.title) == ["南昌云帆", "南昌青山学校", "广州星河", "广州青禾"])
+        let equalTotals = FriendGroup.grouped(Array(peers.dropLast()))
+        precondition(equalTotals.map(\.title) == ["广州星河", "广州青禾", "南昌云帆", "南昌青山学校"])
+        print("Organization size, city totals and stable ties OK")
+
         let portfolio = try decoder.decode(Portfolio.self, from: Data("""
         {"versions":{"images/a_b.png":"abc"},"products":[
           {"name":"游戏","title":"游戏名","genre":"塔防","intro":"守卫防线","tags":["douyin:1"],

@@ -81,6 +81,28 @@ enum CoreTests {
         precondition(cleared.workplace == nil && cleared.meetingPlace == "New Studio")
         print("Contact grouping and section search OK")
 
+        let locations = try decoder.decode([Friend].self, from: Data("""
+        [{"id":1,"resume":"广州星河","city":"南昌","added_at":"2019-01-01"},
+         {"id":2,"resume":"南昌市青山学校","city":"广州","added_at":"2020-01-01"},
+         {"id":3,"resume":" 广州星河 ","added_at":"2021-01-01"},
+         {"id":4,"resume":"广州星河","added_at":"2022-01-01"},
+         {"id":5,"resume":"摄影社","added_at":"2023-01-01"},
+         {"id":6,"resume":"上海青禾","added_at":"2024-01-01"},
+         {"id":7,"resume":"江畔学院","added_at":"2025-01-01"},
+         {"id":8,"resume":null}]
+        """.utf8))
+        let overrides = ["江畔学院": "南昌"]
+        let ranked = FriendGroup.grouped(locations, placeCities: overrides)
+        precondition(ranked.map(\.title) == ["南昌市青山学校", "江畔学院", "广州星河", "上海青禾", "摄影社", "未分组"])
+        precondition(ranked[2].friends.map(\.id) == [1, 3, 4])
+        precondition(organizationCity("江西省南昌市青山学校") == "南昌")
+        precondition(organizationCity("江西某学院") == nil)
+        let newOrg = locations[4].editing(meetingPlace: "广州市远山工作室")
+        let tied = FriendGroup.regroup(ranked, afterSaving: newOrg, placeCities: overrides)
+        precondition(tied.map(\.title) == ["广州星河", "广州市远山工作室", "南昌市青山学校", "江畔学院", "上海青禾", "未分组"])
+        precondition(FriendGroup.regroup(tied, afterSaving: locations[4], placeCities: overrides).map(\.id) == ranked.map(\.id))
+        print("Flat organization ranking by city OK")
+
         let portfolio = try decoder.decode(Portfolio.self, from: Data("""
         {"versions":{"images/a_b.png":"abc"},"products":[
           {"name":"游戏","title":"游戏名","genre":"塔防","intro":"守卫防线","tags":["douyin:1"],

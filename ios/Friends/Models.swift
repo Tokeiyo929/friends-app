@@ -116,8 +116,7 @@ struct FriendGroup: Identifiable {
     var title: String { id.isEmpty ? "未分组" : id }
     private(set) var friends: [Friend]
 
-    // 按联系人原有顺序确定组序，空履历统一放在最后。
-    static func grouped(_ friends: [Friend]) -> [Self] {
+    static func grouped(_ friends: [Friend], placeCities: [String: String] = [:]) -> [Self] {
         var positions: [String: Int] = [:]
         var result: [Self] = []
         var ungrouped: [Friend] = []
@@ -132,8 +131,23 @@ struct FriendGroup: Identifiable {
                 result.append(Self(id: key, friends: [friend]))
             }
         }
-        if !ungrouped.isEmpty { result.append(Self(id: "", friends: ungrouped)) }
-        return result
+        // 地域只决定组织的排列顺序。每个组织计一次，不按人数或现居城市排序。
+        var byCity: [String: [Self]] = [:]
+        var cityOrder: [String] = []
+        var unknown: [Self] = []
+        for group in result {
+            guard let city = placeCities[group.id] ?? organizationCity(group.id) else {
+                unknown.append(group)
+                continue
+            }
+            if byCity[city] == nil { cityOrder.append(city) }
+            byCity[city, default: []].append(group)
+        }
+        // 稳定排序，数量相同的城市和同城组织均保留首次出现的先后顺序。
+        cityOrder.sort { (byCity[$0]?.count ?? 0) > (byCity[$1]?.count ?? 0) }
+        var ordered = cityOrder.flatMap { byCity[$0] ?? [] } + unknown
+        if !ungrouped.isEmpty { ordered.append(Self(id: "", friends: ungrouped)) }
+        return ordered
     }
 
     func matching(_ term: String) -> Self? {
@@ -142,12 +156,12 @@ struct FriendGroup: Identifiable {
         return matches.isEmpty ? nil : Self(id: id, friends: matches)
     }
 
-    static func regroup(_ groups: [Self], afterSaving friend: Friend) -> [Self] {
+    static func regroup(_ groups: [Self], afterSaving friend: Friend, placeCities: [String: String] = [:]) -> [Self] {
         var rows = groups.flatMap(\.friends)
         guard let index = rows.firstIndex(where: { $0.id == friend.id }) else { return groups }
         rows[index] = rows[index].editing(meetingPlace: friend.meetingPlace, workplace: friend.workplace ?? "",
                                           city: friend.city ?? "")
-        return grouped(Friend.ordered(rows))
+        return grouped(Friend.ordered(rows), placeCities: placeCities)
     }
 }
 

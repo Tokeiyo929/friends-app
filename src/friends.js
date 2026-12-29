@@ -1,12 +1,21 @@
 import { error, json, notFound, readBody } from "./http.js";
 
-export async function friends(sql, request, id) {
+function placeCities(config) {
+  if (!config) return {};
+  const map = JSON.parse(config);
+  if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error("组织城市配置格式错误");
+  return Object.fromEntries(Object.entries(map)
+    .filter(([place, city]) => place.trim() && typeof city === "string" && city.trim())
+    .map(([place, city]) => [place.trim().replace(/\s+/g, " "), city.trim().replace(/市$/, "")]));
+}
+
+export async function friends(sql, request, id, cityConfig) {
   if (request.method === "GET") {
     if (id === null) {
       const rows = await sql.query(`
         SELECT p.id, p.name, p.phone, p.city, p.avatar_url, p.added_at, f.resume, f.workplace
         FROM friends f JOIN people p ON p.id = f.id`);
-      return json({ friends: rows });
+      return json({ friends: rows, place_cities: placeCities(cityConfig) });
     }
     const [friend] = await sql.query(`
       SELECT p.id, p.name, p.phone, p.city, p.description,

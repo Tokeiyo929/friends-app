@@ -54,11 +54,14 @@ struct ContactsView: View {
         .listStyle(.plain)
         .navigationTitle("联系人")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "姓名、电话、分组、单位或城市")
-        .loading(data) { FriendGroup.grouped(try await api.friends()) }
+        .loading(data) {
+            let rows = try await api.friends()
+            return FriendGroup.grouped(rows, placeCities: api.placeCities)
+        }
         .navigationDestination(for: Int.self) { id in
             FriendView(id: id, groups: data) { updated in
                 if let groups = data.value {
-                    data.value = FriendGroup.regroup(groups, afterSaving: updated)
+                    data.value = FriendGroup.regroup(groups, afterSaving: updated, placeCities: api.placeCities)
                 }
                 collapsed.remove(updated.meetingPlace)
             }

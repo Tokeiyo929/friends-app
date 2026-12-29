@@ -80,7 +80,10 @@ final class API {
     private struct OK: Decodable { let ok: Bool }
     private struct Verified: Decodable { let ok: Bool; let token: String }
     private struct Throttle: Decodable { let retryAfter: Int }
-    private struct Contacts: Decodable { let friends: [Friend] }
+    private struct Contacts: Decodable {
+        let friends: [Friend]
+        let placeCities: [String: String]
+    }
     private struct Detail: Decodable { let friend: Friend }
     private struct Resume: Decodable { let resume: [Entry] }
     private struct Saved: Decodable { let entry: Entry }
@@ -161,6 +164,7 @@ final class API {
 
     private func expireSession() {
         token = nil
+        placeCities = [:]
         generation += 1
         notice = "登录已失效，请重新登录"
         if persistent {
@@ -176,8 +180,11 @@ final class API {
         _ = try? await session.data(for: request, delegate: NoRedirect())
     }
 
+    private(set) var placeCities: [String: String] = [:]
+
     func friends() async throws -> [Friend] {
         let result = try await request(Contacts.self, "api/friends")
+        placeCities = result.placeCities
         return Friend.ordered(result.friends)
     }
 

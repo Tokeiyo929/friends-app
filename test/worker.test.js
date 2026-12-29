@@ -72,6 +72,20 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).resume, friend.resume);
 });
 
+test("组织城市配置仅随已登录的好友列表返回，独立于个人城市", async () => {
+  assert.deepEqual((await call("/api/friends")).place_cities, {});
+  env.FRIEND_PLACE_CITIES = JSON.stringify({ " 海滨   学院 ": " 厦门市 ", "空值": null });
+  try {
+    const list = await call("/api/friends");
+    assert.deepEqual(list.place_cities, { "海滨 学院": "厦门" });
+    assert.ok(list.friends.every(f => f.city === null));
+    assert.equal((await call("/api/friends/1")).place_cities, undefined);
+    assert.equal((await call("/api/friends", "GET", undefined, "bad")).place_cities, undefined);
+  } finally {
+    delete env.FRIEND_PLACE_CITIES;
+  }
+});
+
 test("单独编辑或清空认识地点只更新当前好友的履历", async () => {
   const path = "/api/friends/1";
   const original = (await call(path)).friend;

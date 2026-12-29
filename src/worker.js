@@ -20,8 +20,9 @@ export async function handle(request, env, connect = neon) {
   if (!env.DATABASE_URL) return error("服务未配置", 500);
 
   try {
-    const route = match[1] === "friends" ? friends : resume;
-    return await route(connect(env.DATABASE_URL), request, id);
+    const sql = connect(env.DATABASE_URL);
+    if (match[1] === "friends") return await friends(sql, request, id, env.FRIEND_PLACE_CITIES);
+    return await resume(sql, request, id);
   } catch (err) {
     console.error("Database request failed", method, match[1], err.code);
     return error("服务暂时不可用，请稍后重试", 500);

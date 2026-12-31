@@ -498,6 +498,13 @@
       "project": "猫骑士"
     },
     {
+      "id": 19,
+      "title": "红点系统使用文档",
+      "date": "2025-12-03",
+      "category": "sdk",
+      "project": "rungoddness"
+    },
+    {
       "id": 18,
       "title": "EnhancedScroller使用说明文档",
       "date": "2025-12-03",

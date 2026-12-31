@@ -2832,6 +2832,551 @@ importer.maxTextureSize = Math.Max(importer.maxTextureSize, RequiredSize(importe
 &lt;/ul&gt;</content:encoded>
     </item>
     <item>
+      <title>红点系统使用文档</title>
+      <link>https://friends.tuqingyu.xyz/blog/post19.html</link>
+      <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post19.html</guid>
+      <pubDate>Wed, 03 Dec 2025 00:00:00 +0000</pubDate>
+      <description>红点系统是一个统一、高效、可扩展的游戏内通知提示系统。通过树形结构管理红点节点，支持静态预注册和动态运行时注册，提供灵活的刷新机制和批量操作能力。</description>
+      <content:encoded>&lt;p&gt;红点系统是一个统一、高效、可扩展的游戏内通知提示系统。通过树形结构管理红点节点，支持静态预注册和动态运行时注册，提供灵活的刷新机制和批量操作能力。&lt;/p&gt;
+&lt;h2&gt;📋 目录&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;#系统介绍&quot;&gt;系统介绍&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#核心特性&quot;&gt;核心特性&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#快速开始&quot;&gt;快速开始&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#架构设计&quot;&gt;架构设计&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#使用指南&quot;&gt;使用指南&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#ui组件使用&quot;&gt;UI组件使用&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#注册器实现&quot;&gt;注册器实现&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#动态红点注册&quot;&gt;动态红点注册&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#批量刷新&quot;&gt;批量刷新&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#api文档&quot;&gt;API文档&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#最佳实践&quot;&gt;最佳实践&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;#常见问题&quot;&gt;常见问题&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;系统介绍&quot;&gt;🎯 系统介绍&lt;/h2&gt;
+
+&lt;h3&gt;设计目标&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;✅ &lt;strong&gt;模块化设计&lt;/strong&gt; - 每个系统独立管理自己的红点逻辑，避免代码冲突&lt;/li&gt;
+&lt;li&gt;✅ &lt;strong&gt;预注册机制&lt;/strong&gt; - 父节点可以在子界面未打开时识别到子界面的红点状态&lt;/li&gt;
+&lt;li&gt;✅ &lt;strong&gt;动态扩展&lt;/strong&gt; - 支持运行时动态注册和注销红点节点&lt;/li&gt;
+&lt;li&gt;✅ &lt;strong&gt;批量操作&lt;/strong&gt; - 支持批量标记脏数据和批量刷新，提升性能&lt;/li&gt;
+&lt;li&gt;✅ &lt;strong&gt;类型安全&lt;/strong&gt; - 基于枚举类型，避免字符串拼写错误&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;核心特性&quot;&gt;✨ 核心特性&lt;/h2&gt;
+
+&lt;h3&gt;1. 模块化注册机制&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;每个系统通过实现 &lt;code&gt;IRedDotRegistrar&lt;/code&gt; 接口独立管理自己的红点&lt;/li&gt;
+&lt;li&gt;自动发现和注册所有模块，无需配置文件&lt;/li&gt;
+&lt;li&gt;支持模块优先级控制&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;2. 预注册支持&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;游戏启动时预注册所有红点节点和处理器&lt;/li&gt;
+&lt;li&gt;父节点可以在子界面未打开时正确显示红点状态&lt;/li&gt;
+&lt;li&gt;避免硬编码的父子关系管理&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;3. 动态红点支持&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;支持运行时动态注册/注销红点节点（如新获得的英雄）&lt;/li&gt;
+&lt;li&gt;支持多入口红点（一个节点可以属于多个父节点）&lt;/li&gt;
+&lt;li&gt;支持实体实例红点（英雄ID、任务ID等）&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;4. 智能刷新机制&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;支持单个红点刷新&lt;/li&gt;
+&lt;li&gt;支持批量标记脏数据并选择性刷新&lt;/li&gt;
+&lt;li&gt;支持按类型或父节点批量刷新&lt;/li&gt;
+&lt;li&gt;自动向上冒泡聚合父节点状态&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;5. 生命周期管理&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;自动处理切号/重登场景&lt;/li&gt;
+&lt;li&gt;统一的事件订阅/退订机制&lt;/li&gt;
+&lt;li&gt;内存安全，避免泄漏&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;快速开始&quot;&gt;🚀 快速开始&lt;/h2&gt;
+
+&lt;h3&gt;1. 初始化红点系统&lt;/h3&gt;
+&lt;p&gt;在游戏启动时初始化：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;RedDotManager.Instance.Init();
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 在UI上挂载红点组件&lt;/h3&gt;
+&lt;p&gt;已实现预制体&lt;code&gt;RedDotComponent.prefab&lt;/code&gt;：&lt;/p&gt;
+&lt;h3&gt;3. 创建注册器&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public class MySystemRedDotRegistrar : IRedDotRegistrar
+{
+    public RedDotDefine ModuleName =&amp;gt; RedDotDefine.MySystemRoot;
+
+    public void RegisterRedDots(RedDotRegistry registry)
+    {
+        // 注册静态红点树结构
+        registry.RegisterNode(RedDotDefine.MySystemRoot, RedDotDefine.None);
+        registry.RegisterNode(RedDotDefine.MySystem_SubPanel, RedDotDefine.MySystemRoot);
+
+        // 注册处理器
+        registry.RegisterHandler(RedDotDefine.MySystem_SubPanel, node =&amp;gt;
+        {
+            node.isActive = CheckMySystemCondition();
+            node.count = node.isActive ? 1 : 0;
+        });
+    }
+
+    public void OnStart(RedDotRegistry registry)
+    {
+        // 订阅事件，处理动态红点
+    }
+
+    public void OnStop(RedDotRegistry registry)
+    {
+        // 取消订阅事件
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;架构设计&quot;&gt;🏗️ 架构设计&lt;/h2&gt;
+
+&lt;h3&gt;核心组件&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;RedDotManager (单例)
+    ├── RedDotRegistry (注册表)
+    │   ├── nodeRegistry (节点信息)
+    │   ├── childrenRegistry (父子关系)
+    │   └── handlerRegistry (处理器)
+    └── IRedDotRegistrar[] (各模块注册器)
+        ├── RegisterRedDots() (静态树注册)
+        ├── OnStart() (订阅事件+动态注册)
+        └── OnStop() (退订事件)
+
+RedDotComponent (UI组件)
+    └── 自动响应红点状态变化
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;数据流&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;数据变更事件
+    ↓
+Registrar 订阅的事件回调
+    ↓
+调用 RedDotManager.RefreshRedDot()
+    ↓
+RedDotRegistry 刷新节点状态
+    ↓
+向上冒泡刷新父节点
+    ↓
+广播状态变化事件
+    ↓
+RedDotComponent 自动更新UI
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;使用指南&quot;&gt;📖 使用指南&lt;/h2&gt;
+
+&lt;h3&gt;UI组件使用&lt;/h3&gt;
+&lt;h4&gt;基础使用&lt;/h4&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;在Prefab上挂载组件&lt;/strong&gt;&lt;/li&gt;
+&lt;li&gt;在Inspector中选择要显示的红点类型（支持分类选择器）&lt;/li&gt;
+&lt;li&gt;配置ID（如果是动态ID，保持枚举None，在实例化时通过代码设置）&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;系统会自动响应红点状态变化&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;代码动态设置&lt;/strong&gt;
+   ```csharp
+   var redDot = GetComponent&lt;RedDotComponent&gt;();&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;// 静态红点
+   redDot.RedDotKey = RedDotKey.Of(RedDotDefine.MainViewRoot);&lt;/p&gt;
+&lt;p&gt;// 动态红点（如英雄卡片）
+   redDot.RedDotKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+   ```&lt;/p&gt;
+&lt;h4&gt;Inspector配置&lt;/h4&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;分类选择器&lt;/strong&gt;：按下划线自动分组，选择分类后再选择具体类型&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;无下划线的枚举&lt;/strong&gt;：直接在一级下拉中选择，无需二级选择&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;ID输入框&lt;/strong&gt;：用于实体实例红点（如英雄ID、任务ID等）&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;注册器实现&lt;/h3&gt;
+&lt;h4&gt;静态红点树注册&lt;/h4&gt;
+&lt;p&gt;在 &lt;code&gt;RegisterRedDots()&lt;/code&gt; 中注册静态的红点树结构：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void RegisterRedDots(RedDotRegistry registry)
+{
+    // 注册红点树结构
+    registry.RegisterNode(RedDotDefine.HeroRoot, RedDotDefine.None);
+    registry.RegisterNode(RedDotDefine.Hero_AnyUpgradeable, RedDotDefine.HeroRoot);
+    registry.RegisterNode(RedDotDefine.Hero_AnyNew, RedDotDefine.HeroRoot);
+
+    // 注册处理器
+    registry.RegisterHandler(RedDotDefine.Hero_AnyUpgradeable, node =&amp;gt;
+    {
+        node.isActive = HasAnyHeroCanUpgrade();
+        node.count = GetUpgradeableHeroCount();
+    });
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4 id=&quot;注册器动态红点注册&quot;&gt;动态红点注册&lt;/h4&gt;
+
+&lt;p&gt;在 &lt;code&gt;OnStart()&lt;/code&gt; 中订阅事件，处理动态红点：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void OnStart(RedDotRegistry registry)
+{
+    // 订阅英雄获得事件
+    PlayerData.OnHeroAdded += heroId =&amp;gt;
+    {
+        var parentKey = RedDotKey.Of(RedDotDefine.Hero_AnyUpgradeable);
+        var childKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+
+        // 注册节点
+        registry.RegisterNode(childKey, parentKey);
+
+        // 注册处理器
+        registry.RegisterHandler(childKey, node =&amp;gt;
+        {
+            node.isActive = CanHeroUpgrade(heroId);
+            node.count = node.isActive ? 1 : 0;
+        });
+
+        // 刷新红点
+        RedDotManager.Instance.RefreshRedDot(childKey);
+    };
+
+    // 订阅英雄删除事件
+    PlayerData.OnHeroRemoved += heroId =&amp;gt;
+    {
+        var childKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+        registry.UnregisterNode(childKey);
+    };
+
+    // 订阅数据变更事件
+    PlayerData.OnHeroDataChanged += heroId =&amp;gt;
+    {
+        var childKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+        RedDotManager.Instance.RefreshRedDot(childKey);
+    };
+}
+
+public void OnStop(RedDotRegistry registry)
+{
+    // 取消订阅所有事件
+    PlayerData.OnHeroAdded -= ...;
+    PlayerData.OnHeroRemoved -= ...;
+    PlayerData.OnHeroDataChanged -= ...;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;多入口红点&lt;/h4&gt;
+&lt;p&gt;支持一个节点属于多个父节点：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 任务红点同时属于主界面和任务界面
+var taskKey = RedDotKey.Of(RedDotDefine.Task_Daily);
+var parents = new RedDotKey[]
+{
+    RedDotKey.Of(RedDotDefine.MainViewRoot),
+    RedDotKey.Of(RedDotDefine.TaskPanel)
+};
+registry.RegisterNodeWithMultipleParents(taskKey, parents);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;动态红点注册&lt;/h3&gt;
+&lt;h4&gt;运行时注册新英雄红点&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void OnGetNewHero(int heroId)
+{
+    var parentKey = RedDotKey.Of(RedDotDefine.Hero_AnyUpgradeable);
+    var childKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+
+    // 注册节点
+    registry.RegisterNode(childKey, parentKey);
+
+    // 注册处理器
+    registry.RegisterHandler(childKey, node =&amp;gt;
+    {
+        node.isActive = CanHeroUpgrade(heroId);
+        node.count = node.isActive ? 1 : 0;
+    });
+
+    // 刷新红点
+    RedDotManager.Instance.RefreshRedDot(childKey);
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;批量刷新&lt;/h3&gt;
+&lt;h4&gt;场景：获得升级材料后刷新所有英雄红点&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void OnGetUpgradeMaterial()
+{
+    // 方案1：按父节点标记所有子节点为脏
+    var parentKey = RedDotKey.Of(RedDotDefine.Hero_AnyUpgradeable);
+    var allDirtyNodes = RedDotManager.Instance.MarkChildrenAsDirty(parentKey);
+
+    // 方案2：按类型标记所有实例节点为脏（更精确）
+    var heroCardNodes = RedDotManager.Instance.MarkSameTypeAsDirty(RedDotDefine.Hero_CardUpgradeable);
+
+    // 根据业务需求决定刷新哪些节点
+    // 例如：只刷新当前界面可见的英雄，避免不必要的计算
+    var visibleHeroIds = GetVisibleHeroIds();
+    var nodesToRefresh = heroCardNodes
+        .Where(node =&amp;gt; visibleHeroIds.Contains(node.id1))
+        .ToList();
+
+    // 批量刷新
+    if (nodesToRefresh.Count &amp;gt; 0)
+    {
+        RedDotManager.Instance.RefreshRedDots(nodesToRefresh);
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;标记脏数据的方法&lt;/h4&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;MarkChildrenAsDirty(RedDotKey parentKey)&lt;/code&gt;&lt;/strong&gt;&lt;/li&gt;
+&lt;li&gt;将指定节点下的所有子节点（递归）设置为脏&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;适用于需要刷新某个父节点下的所有子节点&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;&lt;code&gt;MarkSameTypeAsDirty(RedDotDefine type)&lt;/code&gt;&lt;/strong&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;将指定类型的所有节点（类型相同但ID不同）设置为脏&lt;/li&gt;
+&lt;li&gt;适用于需要刷新同一类型的所有实例节点&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;api文档&quot;&gt;📚 API文档&lt;/h2&gt;
+
+&lt;h3&gt;RedDotManager&lt;/h3&gt;
+&lt;h4&gt;初始化方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 初始化红点系统（首次启动时调用）
+void Init()
+
+// 清理红点系统（Reloading时调用）
+void Cleanup()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;查询方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 检查红点数据是否可用
+bool CheckRedDotDataIsAvailable(RedDotKey redDotKey)
+
+// 获取红点状态
+bool GetRedDotStatus(RedDotKey redDotKey)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;刷新方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 刷新指定红点状态
+void RefreshRedDot(RedDotKey redDotKey)
+
+// 批量刷新红点状态
+void RefreshRedDots(List&amp;lt;RedDotKey&amp;gt; redDotKeys)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;批量标记方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 将指定节点下的所有子节点设置为脏
+List&amp;lt;RedDotKey&amp;gt; MarkChildrenAsDirty(RedDotKey parentKey)
+
+// 将指定类型的所有节点设置为脏
+List&amp;lt;RedDotKey&amp;gt; MarkSameTypeAsDirty(RedDotDefine type)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;RedDotComponent&lt;/h3&gt;
+&lt;h4&gt;属性&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 红点键值（可在Inspector或代码中设置）
+RedDotKey RedDotKey { get; set; }
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 刷新红点显示状态
+void RefreshRedDotStatus()
+
+// 显示红点
+void Show()
+
+// 隐藏红点
+void Hide()
+
+// 隐藏红点数量文字
+void HideText()
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;RedDotRegistry&lt;/h3&gt;
+&lt;h4&gt;注册方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 注册节点（单个父节点）
+void RegisterNode(RedDotKey nodeName, RedDotKey parentName)
+void RegisterNode(RedDotDefine nodeName, RedDotDefine parentName)
+
+// 注册节点（多个父节点）
+void RegisterNodeWithMultipleParents(RedDotKey nodeName, RedDotKey[] parentNames)
+
+// 注册处理器
+void RegisterHandler(RedDotKey nodeName, Action&amp;lt;RedDotNodeInfo&amp;gt; handler)
+void RegisterHandler(RedDotDefine nodeName, Action&amp;lt;RedDotNodeInfo&amp;gt; handler)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;注销方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 注销节点
+void UnregisterNode(RedDotKey nodeName)
+void UnregisterNode(RedDotDefine nodeName)
+
+// 注销处理器
+void UnregisterHandler(RedDotKey nodeName)
+void UnregisterHandler(RedDotDefine nodeName)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;RedDotKey&lt;/h3&gt;
+&lt;h4&gt;创建方法&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 创建静态红点键值（无ID）
+RedDotKey.Of(RedDotDefine type)
+
+// 创建实例红点键值（有ID）
+RedDotKey.Of(RedDotDefine type, int id1, int id2 = 0)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;属性&lt;/h4&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;RedDotDefine type;  // 红点类型
+int id1;           // 主ID（如英雄ID）
+int id2;           // 可选ID（如槽位、天数等）
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;最佳实践&quot;&gt;💡 最佳实践&lt;/h2&gt;
+
+&lt;h3&gt;1. 模块化开发&lt;/h3&gt;
+&lt;p&gt;✅ &lt;strong&gt;推荐&lt;/strong&gt;：每个系统实现自己的 &lt;code&gt;IRedDotRegistrar&lt;/code&gt;&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public class HeroRedDotRegistrar : IRedDotRegistrar { ... }
+public class TaskRedDotRegistrar : IRedDotRegistrar { ... }
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;❌ &lt;strong&gt;不推荐&lt;/strong&gt;：把所有红点逻辑写在一个地方&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 避免这样做
+public class AllRedDotRegistrar : IRedDotRegistrar { ... } // 包含了所有系统的逻辑
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;2. 事件订阅位置&lt;/h3&gt;
+&lt;p&gt;✅ &lt;strong&gt;推荐&lt;/strong&gt;：在 &lt;code&gt;OnStart()&lt;/code&gt; 中统一订阅事件&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void OnStart(RedDotRegistry registry)
+{
+    PlayerData.OnHeroAdded += OnHeroAdded;
+    PlayerData.OnHeroDataChanged += OnHeroDataChanged;
+}
+
+public void OnStop(RedDotRegistry registry)
+{
+    PlayerData.OnHeroAdded -= OnHeroAdded;
+    PlayerData.OnHeroDataChanged -= OnHeroDataChanged;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;❌ &lt;strong&gt;不推荐&lt;/strong&gt;：在业务代码中散落订阅&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 避免在UI代码中直接订阅
+public class UIHeroPanel : MonoBehaviour
+{
+    void Start()
+    {
+        PlayerData.OnHeroAdded += ...; // 不要这样做
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;3. 批量刷新优化&lt;/h3&gt;
+&lt;p&gt;✅ &lt;strong&gt;推荐&lt;/strong&gt;：先标记脏数据，再选择性刷新&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 标记所有为脏
+var dirtyNodes = RedDotManager.Instance.MarkSameTypeAsDirty(RedDotDefine.Hero_CardUpgradeable);
+
+// 只刷新可见的
+var visibleNodes = dirtyNodes.Where(node =&amp;gt; IsVisible(node.id1)).ToList();
+RedDotManager.Instance.RefreshRedDots(visibleNodes);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;❌ &lt;strong&gt;不推荐&lt;/strong&gt;：无差别刷新所有节点&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 避免这样做
+foreach (var hero in allHeroes)
+{
+    RedDotManager.Instance.RefreshRedDot(...); // 会刷新不可见的节点，浪费性能
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;4. 红点处理器逻辑&lt;/h3&gt;
+&lt;p&gt;✅ &lt;strong&gt;推荐&lt;/strong&gt;：处理器逻辑简单高效&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;registry.RegisterHandler(RedDotDefine.Hero_Upgradeable, node =&amp;gt;
+{
+    // 简单快速的逻辑
+    node.isActive = CanUpgrade();
+    node.count = node.isActive ? 1 : 0;
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;❌ &lt;strong&gt;不推荐&lt;/strong&gt;：在处理器中执行耗时操作&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;registry.RegisterHandler(RedDotDefine.Hero_Upgradeable, node =&amp;gt;
+{
+    // 避免耗时操作
+    LoadHeroDataFromServer(); // 不要这样做
+    ComplexCalculation();     // 避免复杂计算
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;5. 命名规范&lt;/h3&gt;
+&lt;p&gt;✅ &lt;strong&gt;推荐&lt;/strong&gt;：清晰的枚举命名&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;HeroRoot                    // 英雄系统根节点
+Hero_AnyUpgradeable        // 英雄任意可升级
+Hero_CardUpgradeable       // 英雄卡片可升级
+Hero_CardUpgradeable_1     // 英雄1的卡片可升级
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;❌ &lt;strong&gt;不推荐&lt;/strong&gt;：模糊的命名&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;Hero1          // 不清楚是什么意思
+HeroRed        // 太模糊
+Hero_Red       // 不够具体
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;常见问题&quot;&gt;❓ 常见问题&lt;/h2&gt;
+
+&lt;h3&gt;Q1: 如何支持多入口红点？&lt;/h3&gt;
+&lt;p&gt;A: 使用 &lt;code&gt;RegisterNodeWithMultipleParents()&lt;/code&gt; 方法：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;var nodeKey = RedDotKey.Of(RedDotDefine.Task_Daily);
+var parents = new RedDotKey[]
+{
+    RedDotKey.Of(RedDotDefine.MainViewRoot),
+    RedDotKey.Of(RedDotDefine.TaskPanel)
+};
+registry.RegisterNodeWithMultipleParents(nodeKey, parents);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Q2: 如何实现动态红点（如新获得的英雄）？&lt;/h3&gt;
+&lt;p&gt;A: 在 &lt;code&gt;OnStart()&lt;/code&gt; 中订阅事件，在回调中注册节点：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;public void OnStart(RedDotRegistry registry)
+{
+    PlayerData.OnHeroAdded += heroId =&amp;gt;
+    {
+        var childKey = RedDotKey.Of(RedDotDefine.Hero_CardUpgradeable, heroId);
+        registry.RegisterNode(childKey, parentKey);
+        registry.RegisterHandler(childKey, node =&amp;gt; { ... });
+        RedDotManager.Instance.RefreshRedDot(childKey);
+    };
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Q3: 获得材料后如何刷新所有英雄红点？&lt;/h3&gt;
+&lt;p&gt;A: 使用批量标记方法：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 标记所有英雄卡片为脏
+var dirtyNodes = RedDotManager.Instance.MarkSameTypeAsDirty(RedDotDefine.Hero_CardUpgradeable);
+
+// 只刷新可见的英雄
+var visibleNodes = dirtyNodes.Where(node =&amp;gt; IsVisible(node.id1)).ToList();
+RedDotManager.Instance.RefreshRedDots(visibleNodes);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Q4: 如何确保父节点在子界面未打开时也能显示红点？&lt;/h3&gt;
+&lt;p&gt;A: 在 &lt;code&gt;RegisterRedDots()&lt;/code&gt; 中预注册所有节点和处理器，系统会自动计算父节点状态。&lt;/p&gt;
+&lt;h3&gt;Q5: 切号时红点系统如何处理？&lt;/h3&gt;
+&lt;p&gt;A: 系统已自动处理：
+- &lt;code&gt;Reloading()&lt;/code&gt; 时调用 &lt;code&gt;RedDotManager.Instance.Cleanup()&lt;/code&gt; - 清理所有数据
+- 登录成功后系统会自动重新初始化 - 重建所有红点树&lt;/p&gt;
+&lt;h3&gt;Q6: 如何调试红点系统？&lt;/h3&gt;
+&lt;p&gt;A: 使用以下方法：&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;// 检查红点数据是否可用
+bool isAvailable = RedDotManager.Instance.CheckRedDotDataIsAvailable(key);
+
+// 获取红点状态
+bool isActive = RedDotManager.Instance.GetRedDotStatus(key);
+
+// 手动刷新
+RedDotManager.Instance.RefreshRedDot(key);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;📝 更新日志&lt;/h2&gt;
+&lt;h3&gt;v1.0.0 (当前版本)&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;✅ 模块化注册机制&lt;/li&gt;
+&lt;li&gt;✅ 预注册支持&lt;/li&gt;
+&lt;li&gt;✅ 动态红点注册&lt;/li&gt;
+&lt;li&gt;✅ 批量刷新机制&lt;/li&gt;
+&lt;li&gt;✅ 多入口红点支持&lt;/li&gt;
+&lt;li&gt;✅ 生命周期管理&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2&gt;🤝 贡献指南&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;遵循现有的代码风格和命名规范&lt;/li&gt;
+&lt;li&gt;每个系统独立实现自己的 &lt;code&gt;IRedDotRegistrar&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;在 &lt;code&gt;OnStart()&lt;/code&gt; 中统一管理事件订阅&lt;/li&gt;
+&lt;li&gt;使用批量刷新优化性能&lt;/li&gt;
+&lt;li&gt;添加适当的注释和文档&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr /&gt;
+&lt;h2&gt;📞 技术支持&lt;/h2&gt;
+&lt;p&gt;如有问题或建议，请联系红点系统维护团队。&lt;/p&gt;</content:encoded>
+    </item>
+    <item>
       <title>EnhancedScroller使用说明文档</title>
       <link>https://friends.tuqingyu.xyz/blog/post18.html</link>
       <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post18.html</guid>

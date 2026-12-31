@@ -2832,6 +2832,901 @@ importer.maxTextureSize = Math.Max(importer.maxTextureSize, RequiredSize(importe
 &lt;/ul&gt;</content:encoded>
     </item>
     <item>
+      <title>LocalCache&amp;LRUCache</title>
+      <link>https://friends.tuqingyu.xyz/blog/post4.html</link>
+      <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post4.html</guid>
+      <pubDate>Mon, 08 Dec 2025 00:00:00 +0000</pubDate>
+      <description>LocalCache是一个用于本地数据缓存与读取的静态工具类,基于Unity的PlayerPrefFs,支持用户级(Local)与全局级(Global)的数据存储。</description>
+      <content:encoded>&lt;p&gt;LocalCache是一个用于本地数据缓存与读取的静态工具类,基于Unity的PlayerPrefFs,支持用户级(Local)与全局级(Global)的数据存储。&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2&gt;功能简介&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;对比 PlayerPrefs进行封装,优化访问性能,减少了GC。&lt;/li&gt;
+&lt;li&gt;提供对int、float、string类型的本地数据读写接口。&lt;/li&gt;
+&lt;li&gt;支持用户级和全局级键值分离。&lt;/li&gt;
+&lt;li&gt;提供本地缓存写入、读取、检测和删除功能。&lt;/li&gt;
+&lt;li&gt;支持将内存中缓存的值批量刷新到本地存储。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2&gt;使用场景&lt;/h2&gt;
+&lt;p&gt;适用于以下场景:
+- 存储用户设定(如音量、分辨率、用户名)。
+- 缓存玩家进度或偏好设置。
+- 记录全局状态或配置(如首次启动标记、默认语言)。
+- 支持在无权限写入PlayerPrefs时先写入内存缓存。&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2&gt;使用方式&lt;/h2&gt;
+&lt;h3&gt;写入本地数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;LocalCache.SetLocalString(&amp;quot;username&amp;quot;,&amp;quot;张三&amp;quot;);
+LocalCache.SetLocalint(&amp;quot;level&amp;quot;, 10);
+LocalCache.SetLocalFloat(&amp;quot;volume&amp;quot;, 0.5f);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;读取本地数据&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;var name = LocalCache.GetLocalstring(&amp;quot;username&amp;quot;,&amp;quot;默认用户名&amp;quot;);
+var level = LocalCache.GetLocalint(&amp;quot;level&amp;quot;, 1);
+var volume = LocalCache.GetLocalFloat(&amp;quot;volume&amp;quot;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;检查本地键是否存在&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;if (LocalCache.HasLocalKey(&amp;quot;username&amp;quot;))
+    // 键存在
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;删除本地键&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;LocalCache.DeleteLocalkey(&amp;quot;username&amp;quot;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;全局数据操作&lt;/h2&gt;
+&lt;p&gt;不依赖用户前缀,适合全局设定或设备级存储。&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;LocalCache.SetGlobalString(&amp;quot;language&amp;quot;, &amp;quot;zh-CN&amp;quot;);
+var lang = LocalCache.GetGlobalString(&amp;quot;language&amp;quot;, &amp;quot;en&amp;quot;);
+LocalCache.DeleteGlobalKey(&amp;quot;language&amp;quot;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2&gt;刷新缓存到本地&lt;/h2&gt;
+&lt;p&gt;将当前保存在内存中的值写入本地存储:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;LocalCache.FlushCache();
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;适用于在离线、权限限制等场景下的缓存同步。&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;using UnityEngine;
+using System.Collections.Generic;
+
+public static class LocalCache
+{
+    private static Dictionary&amp;lt;string, string&amp;gt; _strDict = new Dictionary&amp;lt;string, string&amp;gt;();
+    private static Dictionary&amp;lt;string, int&amp;gt; _intDict = new Dictionary&amp;lt;string, int&amp;gt;();
+    private static Dictionary&amp;lt;string, float&amp;gt; _floatDict = new Dictionary&amp;lt;string, float&amp;gt;();
+    private static Dictionary&amp;lt;string, bool&amp;gt; _keyDict = new Dictionary&amp;lt;string, bool&amp;gt;();
+
+    public static string userKeyPrefix = string.Empty;
+    public static string globalKeyPrefix = &amp;quot;&amp;quot;;
+    private static LRUCache&amp;lt;(string, string), string&amp;gt; keyCache = new LRUCache&amp;lt;(string, string), string&amp;gt;(64);
+    private static bool _CheckPermission()
+    {
+        return true;
+    }
+
+    public static void FlushCache()
+    {
+        if (!_CheckPermission())
+        {
+            return;
+        }
+
+        foreach (var pairs in _strDict)
+        {
+            PlayerPrefs.SetString(pairs.Key, pairs.Value);
+        }
+        foreach (var pairs in _intDict)
+        {
+            PlayerPrefs.SetInt(pairs.Key, pairs.Value);
+        }
+        foreach (var pairs in _floatDict)
+        {
+            PlayerPrefs.SetFloat(pairs.Key, pairs.Value);
+        }
+    }
+    private static string _GetCacheKey(string prefix, string key)
+    {
+        var tmpKey = (prefix, key);
+        var fixedKey = keyCache.Get(tmpKey);
+        if (string.IsNullOrEmpty(fixedKey))
+        {
+            fixedKey = string.Format(&amp;quot;{0}_{1}&amp;quot;, prefix, key);
+            keyCache.Set(tmpKey, fixedKey);
+        }
+
+        return fixedKey;
+    }
+
+    private static string _GetUserKey(string key)
+    {
+        return _GetCacheKey(userKeyPrefix, key);
+    }
+
+    public static bool HasLocalKey(string key)
+    {
+        if (!_CheckPermission())
+        {
+            return _keyDict.ContainsKey(_GetUserKey(key));
+        }
+        return PlayerPrefs.HasKey(_GetUserKey(key));
+    }
+
+    public static void DeleteLocalKey(string key)
+    {
+        PlayerPrefs.DeleteKey(_GetUserKey(key));
+    }
+
+    public static bool HasGlobalKey(string key)
+    {
+        if (!_CheckPermission())
+        {
+            return _keyDict.ContainsKey(_GetGlobalKey(key));
+        }
+        return PlayerPrefs.HasKey(_GetGlobalKey(key));
+    }
+
+    public static void DeleteGlobalKey(string key)
+    {
+        PlayerPrefs.DeleteKey(_GetGlobalKey(key));
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    /// 用户绑定,
+    /// &amp;lt;/summary&amp;gt;
+    /// &amp;lt;param name=&amp;quot;key&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;param name=&amp;quot;defaultVal&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;returns&amp;gt;&amp;lt;/returns&amp;gt;
+    public static int GetLocalInt(string key, int defaultVal = 0)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            if (_intDict.TryGetValue(key,out var result))
+            {
+                return result;
+            }
+            return defaultVal;
+        }
+        return PlayerPrefs.GetInt(key, defaultVal);
+    }
+
+    public static float GetLocalFloat(string key)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            if (_floatDict.TryGetValue(key, out var result))
+            {
+                return result;
+            }
+            return 0f;
+        }
+        return PlayerPrefs.GetFloat(key, 0f);
+    }
+
+    public static string GetLocalString(string key, string defaultVal = &amp;quot;&amp;quot;)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            if (_strDict.TryGetValue(key, out var result))
+            {
+                return result;
+            }
+            return defaultVal;
+        }
+        return PlayerPrefs.GetString(key, defaultVal);
+    }
+
+    public static void SetLocalString(string key, string val)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            _strDict[key] = val;
+            _keyDict[key] = true;
+            return;
+        }
+        PlayerPrefs.SetString(key, val);
+    }
+
+    public static void SetLocalInt(string key, int val)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            _intDict[key] = val;
+            _keyDict[key] = true;
+            return;
+        }
+        PlayerPrefs.SetInt(key, val);
+    }
+
+    public static void SetLocalFloat(string key, float val)
+    {
+        key = _GetUserKey(key);
+        if (!_CheckPermission())
+        {
+            _floatDict[key] = val;
+            _keyDict[key] = true;
+            return;
+        }
+        PlayerPrefs.SetFloat(key, val);
+    }
+
+    private static string _GetGlobalKey(string key)
+    {
+        return _GetCacheKey(globalKeyPrefix, key);
+    }
+
+    public static void SetGlobalString(string key, string val)
+    {
+        key = _GetGlobalKey(key);
+
+        if (!_CheckPermission())
+        {
+            _strDict[key] = val;
+            _keyDict[key] = true;
+            return;
+        }
+        PlayerPrefs.SetString(key, val);
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    /// 全局绑定,与用户ID无关.
+    /// &amp;lt;/summary&amp;gt;
+    /// &amp;lt;param name=&amp;quot;key&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;param name=&amp;quot;defaultVal&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;returns&amp;gt;&amp;lt;/returns&amp;gt;
+    public static string GetGlobalString(string key, string defaultVal = &amp;quot;&amp;quot;)
+    {
+        key = _GetGlobalKey(key);
+
+        if (!_CheckPermission())
+        {
+            if (_strDict.TryGetValue(key, out var result))
+            {
+                return result;
+            }
+            return defaultVal;
+        }
+        return PlayerPrefs.GetString(key, defaultVal);
+    }
+
+    public static int GetGlobalInt(string key, int defaultVal = 0)
+    {
+        key = _GetGlobalKey(key);
+        if (!_CheckPermission())
+        {
+            if (_intDict.TryGetValue(key, out var result))
+            {
+                return result;
+            }
+            return defaultVal;
+        }
+        return PlayerPrefs.GetInt(key, defaultVal);
+    }
+
+    public static void SetGlobalInt(string key, int val)
+    {
+        key = _GetGlobalKey(key);
+        if (!_CheckPermission())
+        {
+            _intDict[key] = val;
+            _keyDict[key] = true;
+            return;
+        }
+        PlayerPrefs.SetInt(key, val);
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine.Pool; //引入对象池 (JasonLee)
+
+/// &amp;lt;summary&amp;gt;
+/// 基于 UnityEngine.Pool.ObjectPool 的 LRU 缓存容器(JasonLee)
+/// &amp;lt;/summary&amp;gt;
+public class LRUCache&amp;lt;T,DATA&amp;gt;:IEnumerable&amp;lt;DATA&amp;gt;,IDisposable
+{
+    /// &amp;lt;summary&amp;gt;
+    /// 双向链表节点结构(Jason Lee)
+    /// &amp;lt;/summary&amp;gt;
+    public class ListNode&amp;lt;T2,DATA2&amp;gt;
+    {
+        public ListNode&amp;lt;T2,DATA2&amp;gt; Prev;
+        public ListNode&amp;lt;T2,DATA2&amp;gt; Next;
+        public DATA2 Value;
+        public T2 Key;
+        public ListNode(T2 key, DATA2 val)
+        {
+            Value = val;
+            Key = key;
+            this.Prev = null;
+            this.Next = null;
+        }
+        //用于池化回收时的字段清空(JasonLee)
+        public void Reset()
+        {
+            Prev = null;
+            Next = null;
+            Key = default;
+            Value = default;
+        }
+    }
+
+    private int _size;//链表长度
+    private int _capacity;//缓存容量
+
+    //初始化字典时应设置容量，避免多次扩容引发 GC(JasonLee)
+    private Dictionary&amp;lt;T, ListNode&amp;lt;T,DATA&amp;gt;&amp;gt; _dic;//key +缓存数据
+    public IReadOnlyCollection&amp;lt;T&amp;gt; Keys =&amp;gt; _dic.Keys;
+    private ListNode&amp;lt;T,DATA&amp;gt; _linkHead;// 作为一个哨兵节点，简化链表操作
+    // 用于存储回收的 ListNode 对象池(JasonLee)
+    private ObjectPool&amp;lt;ListNode&amp;lt;T, DATA&amp;gt;&amp;gt; _nodePool;
+    private System.Action&amp;lt;T, DATA&amp;gt; OnRemoveCall;
+    public LRUCache(int capacity,System.Action&amp;lt;T,DATA&amp;gt; OnRemoveCall = null)
+    {
+        _linkHead = new ListNode&amp;lt;T,DATA&amp;gt;(default(T), default(DATA));
+        _linkHead.Next = _linkHead.Prev = _linkHead;
+        this._size = 0;
+        this._capacity = capacity;
+        this._dic = new Dictionary&amp;lt;T, ListNode&amp;lt;T,DATA&amp;gt;&amp;gt;(_capacity);//初始化 Dictionary 时设置容量，避免哈希表扩容引发 GC(JasonLee)
+        this.OnRemoveCall = OnRemoveCall;
+        //初始化 Unity 对象池，带 OnRelease 清理逻辑，最大容量设置为 2 倍(JasonLee)
+        _nodePool = new ObjectPool&amp;lt;ListNode&amp;lt;T, DATA&amp;gt;&amp;gt;(
+            createFunc: () =&amp;gt; new ListNode&amp;lt;T, DATA&amp;gt;(default, default),
+            actionOnGet: null,
+            actionOnRelease: n =&amp;gt; n.Reset(),
+            collectionCheck: true,
+            defaultCapacity: capacity,
+            maxSize: capacity * 2
+        );
+    }
+
+    public int Count=&amp;gt; _size;
+
+    /// &amp;lt;summary&amp;gt;
+    /// 方便处理值类型
+    /// &amp;lt;/summary&amp;gt;
+    /// &amp;lt;param name=&amp;quot;key&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;param name=&amp;quot;value&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;returns&amp;gt;&amp;lt;/returns&amp;gt;
+    public bool TryGet(T key,out DATA value)
+    {
+        if (_dic.TryGetValue(key, out var listNode))
+        {
+            MoveToHead(listNode);
+            value = listNode.Value;
+            return true;
+        }
+
+        value= default(DATA);
+        return false;
+    }
+
+    public DATA Get(T key)
+    {
+        if (_dic.TryGetValue(key, out var listNode))
+        {
+            MoveToHead(listNode);
+            return listNode.Value;
+        }
+        return default(DATA);
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    /// 原返回值并无应用，且没有相应的资源释放，此处改为void，并添加内存回收（JasonLee）
+    /// &amp;lt;/summary&amp;gt;
+    /// &amp;lt;param name=&amp;quot;key&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    public void Remove(T key)
+    {
+        if (!_dic.TryGetValue(key, out var node))//添加out逻辑(JasonLee)
+        {
+            return;
+        }
+        else
+        {
+            //ListNode&amp;lt;T, DATA&amp;gt; n = _dic[key];//避免重新分配内存指针(JasonLee)
+            RemoveFromList(node);
+            _dic.Remove(key);
+            _size--;
+            OnRemoveCall?.Invoke(node.Key, node.Value);//补充遗漏回调逻辑(JasonLee)
+            RecycleNode(node); //释放 ListNode 对象，放入池中复用(JasonLee)
+        }
+    }
+
+    public void Set(T key, DATA value)
+    {
+        ListNode&amp;lt;T,DATA&amp;gt; n;
+        if (_dic.TryGetValue(key, out var listNode))
+        {
+            n = listNode;
+            n.Value = value;
+            MoveToHead(n);
+        }
+        else
+        {
+            //n = new ListNode&amp;lt;T,DATA&amp;gt;(key, value);
+            n = GetOrCreateNode(key, value);//替代 new，使用池获取或创建(JasonLee)
+            AttachToHead(n);
+            _size++;
+            _dic.Add(key, n);
+        }
+        if (_size &amp;gt; _capacity)
+        {
+            //内部须池化节点（JasonLee）
+            RemoveLast();// 如果更新节点后超出容量，删除最后一个 ,removeLast中做了size--操作
+        }
+    }
+
+    public bool IsFull()
+    {
+        return _dic.Count == _capacity;
+    }
+
+    //改动较多，重写Clear方法（JasonLee）
+    public void Clear()
+    {
+        var node = _linkHead.Next;
+        while (node != _linkHead) // 避免 foreach 带来的 GC 分配，并精确操作链表（JasonLee）
+        {
+            var next = node.Next; // 回收前缓存 Next，避免 RecycleNode 清空后断链（JasonLee）
+
+            OnRemoveCall?.Invoke(node.Key, node.Value);
+            RecycleNode(node); // 将节点归还对象池，释放内存引用，支持复用（JasonLee）
+            node = next;
+        }
+
+        _linkHead.Next = _linkHead.Prev = _linkHead;
+        _dic.Clear();
+        _size = 0;
+    }
+
+    public void Dispose()
+    {
+        Clear();
+        OnRemoveCall = null;
+        _nodePool.Clear();//Unity 对象池清空（彻底释放）
+    }
+
+    // 移出链表最后一个节点
+    //自己检测,
+    public T PopLast(out DATA data)
+    {
+        ListNode&amp;lt;T, DATA&amp;gt; deNode = _linkHead.Prev;
+        if(deNode == null || _linkHead == deNode)
+        {
+            throw new InvalidOperationException(&amp;quot;Check Before PopLast&amp;quot;);
+        }
+        RemoveFromList(deNode);
+        _dic.Remove(deNode.Key);
+        _size--;
+        var key = deNode.Key;
+        data = deNode.Value;
+        OnRemoveCall?.Invoke(key, data);
+        RecycleNode(deNode); //放入对象池（JasonLee）
+        return key;
+    }
+
+    public bool TryLast(out T key, out DATA data)
+    {
+        ListNode&amp;lt;T, DATA&amp;gt; deNode = _linkHead.Prev;
+        if (deNode == null || _linkHead == deNode)
+        {
+            key = default(T);
+            data = default(DATA);
+            return false;
+        }
+
+        key = deNode.Key;
+        data = deNode.Value;
+        return true;
+    }
+
+    // 移出链表最后一个节点
+    private void RemoveLast()
+    {
+        ListNode&amp;lt;T,DATA&amp;gt; deNode = _linkHead.Prev;
+        RemoveFromList(deNode);
+        _dic.Remove(deNode.Key);
+        _size--;
+        OnRemoveCall?.Invoke(deNode.Key, deNode.Value);
+        RecycleNode(deNode); //放入对象池（JasonLee）
+    }
+
+    // 将一个孤立节点放到头部
+    private void AttachToHead(ListNode&amp;lt;T,DATA&amp;gt; n)
+    {
+        n.Prev = _linkHead;
+        n.Next = _linkHead.Next;
+        _linkHead.Next.Prev = n;
+        _linkHead.Next = n;
+    }
+
+    // 将一个链表中的节点放到头部
+    private void MoveToHead(ListNode&amp;lt;T,DATA&amp;gt; n)
+    {
+        RemoveFromList(n);
+        AttachToHead(n);
+    }
+    private void RemoveFromList(ListNode&amp;lt;T,DATA&amp;gt; n)
+    {
+        //将该节点从链表删除
+        n.Prev.Next = n.Next;
+        n.Next.Prev = n.Prev;
+
+        n.Prev = null; //清理引用避免悬挂(JasonLee)
+        n.Next = null;
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    /// 从 Unity 对象池中获取新节点或复用节点(JasonLee)
+    /// &amp;lt;/summary&amp;gt;
+    private ListNode&amp;lt;T, DATA&amp;gt; GetOrCreateNode(T key, DATA value)
+    {
+        var node = _nodePool.Get(); //Unity 内置池中取对象
+        node.Key = key;
+        node.Value = value;
+        return node;
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    /// 回收节点到 Unity 对象池(JasonLee)
+    /// &amp;lt;/summary&amp;gt;
+    private void RecycleNode(ListNode&amp;lt;T, DATA&amp;gt; node)
+    {
+        _nodePool.Release(node); // 调用 OnRelease 自动 Reset
+    }
+    public Enumerator GetEnumerator()
+    {
+        return new Enumerator(_dic.Values);
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return this.GetEnumerator();
+    }
+    IEnumerator&amp;lt;DATA&amp;gt; IEnumerable&amp;lt;DATA&amp;gt;.GetEnumerator()
+    {
+        return this.GetEnumerator();
+    }
+
+    public struct Enumerator : IEnumerator&amp;lt;DATA&amp;gt;, IDisposable, IEnumerator
+    {
+        public DATA Current =&amp;gt; temp.Current.Value;
+        object IEnumerator.Current =&amp;gt; temp.Current.Value;
+
+        private Dictionary&amp;lt;T, ListNode&amp;lt;T, DATA&amp;gt;&amp;gt;.ValueCollection.Enumerator temp;
+        public Enumerator(Dictionary&amp;lt;T, ListNode&amp;lt;T,DATA&amp;gt;&amp;gt;.ValueCollection temp)
+        {
+            this.temp = temp.GetEnumerator();
+        }
+        public void Dispose()
+        {
+            temp.Dispose();
+        }
+        public bool MoveNext()
+        {
+            return temp.MoveNext();
+        }
+        public void Reset()
+        {
+            this.temp = default(Dictionary&amp;lt;T, ListNode&amp;lt;T, DATA&amp;gt;&amp;gt;.ValueCollection.Enumerator);
+        }
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;</content:encoded>
+    </item>
+    <item>
+      <title>通用UI组件文档与备注</title>
+      <link>https://friends.tuqingyu.xyz/blog/post96.html</link>
+      <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post96.html</guid>
+      <pubDate>Wed, 03 Dec 2025 00:00:00 +0000</pubDate>
+      <description>为了能够快速复用组件，请大伙尽量写的能够复用</description>
+      <content:encoded>&lt;p&gt;为了能够快速复用组件，请大伙尽量写的能够复用&lt;/p&gt;
+&lt;p&gt;PackageRes/LocalResource下面尽量不要修改，里面的prefab也不要引用子的prefab,最好全break掉（子的prefab容易被动修改后导致local里面的资源引用到外部资源），一定要用到本地的prefab修改的或者新建的，一定要注意里面所有的图片资源引用都必须引用local下的资源&lt;/p&gt;
+&lt;p&gt;主界面弹窗队列管理功能接口。以后在主界面自动弹出的活动弹窗请调用ViewUtil.RequestToMainQueue接口(弹窗优先级配置表_PopupPriorityConfigure.xlsx)。如果还有本地记录弹出时间的请在接口的回调里面保存，因为这个功能会限制单次登录主界面最大弹出数量，多出来的会被吞掉。&lt;/p&gt;
+&lt;p&gt;本地化存储使用：
+LocalCache.GetGlobalXXX,GetLocalXXX, Local和账号绑定,GLobal和机器绑定&lt;/p&gt;
+&lt;p&gt;最好能做个base基类 这样 额外需求也好扩展 不然可能属性加的有点多
+能做复用变体 就更好了
+所有的text组件都不能使用系统自带的，使用工程中的EvonyText 这种&lt;/p&gt;
+&lt;p&gt;新手期间的界面和加载 大家在维护自己的代码的时候顺手把PopupWindowManager.Instance.showPopupWindow修改为PopupWindowManager.Instance.showPopupWindowAsync或者PopupWindowManager.Instance.showPopupWindowTask
+把ExPrefab.LoadPrefab修改为ExPrefab.LoadPrefabAsync或者ExPrefab.LoadPrefabTask,后面的都是异步的写法，改成异步的就支持小包插队下载资源了&lt;/p&gt;
+&lt;h2&gt;通用组件 存放位置&lt;/h2&gt;
+&lt;p&gt;Assets\PackageRes\Raw\Category\Prefabs\UI\Cell
+集合预制体 Assets\CommonPrefab\ViewPrefab 用来方便看 目前有哪些可用的组件
+必须的 指 一定要用该预设 如果有差异 请在群内讨论，然后找美术协商&lt;/p&gt;
+&lt;h3&gt;UI （基础预设）&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;玩家头像  UIBestTeamAvatarCell(必须)s&lt;/li&gt;
+&lt;li&gt;英雄头像 UIAvatarCel(必须)&lt;/li&gt;
+&lt;li&gt;称号 UIHeroTitleCell (必须)&lt;/li&gt;
+&lt;li&gt;藏品 CollectionBaseCell (预设 ，特殊可不用 可继承对应类扩写)&lt;/li&gt;
+&lt;li&gt;通用道具 UIBagItemCell （按需使用吧，永远跟不上美术的变化快）&lt;/li&gt;
+&lt;li&gt;上下滑动组件 CustomScrollRect （嵌套了些逻辑  这个按需使用吧）&lt;/li&gt;
+&lt;li&gt;排名奖励预览 UIBestTeamRewardCell（参考最强团队活动排名奖励预览 相似可拓展）&lt;/li&gt;
+&lt;li&gt;通用按钮 CommonBtn（按需使用）&lt;/li&gt;
+&lt;li&gt;通用物品数量的滑动条 UseAmount（按需使用）&lt;/li&gt;
+&lt;li&gt;通用升星组件 UIGeneralStarPanel28&lt;/li&gt;
+&lt;li&gt;通用英雄卡牌 UIGeneralCell&lt;/li&gt;
+&lt;li&gt;通用货币条 UIMoneyCell&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;UI(变体预设)&lt;/h3&gt;
+&lt;h2&gt;特殊&lt;/h2&gt;
+&lt;h3&gt;1. 下滑的多选项&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;别用unity自带的Dropdown   改为EvonyDropdown  不然下滑的多选项会在二级界面显示不出来&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;2. scrollview中cell居中显示&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;UIExtension.CenterItemAtIndex   scrollview中cell居中显示&lt;/li&gt;
+&lt;li&gt;ScrollRect嵌套使用时，在将ScrollRect替换成CustomScrollRect使用，子父ScrollRect都需要替换&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;3. 科学计数法&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Int.HumanReadableByteCount(); 格式化显示科学计数法，例如：10M，6K&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;4. 关闭指定界面&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;PopupWindowManager.Instance.CloseWindow&lt;UITitleSuccessView&gt;(gameObject); 关闭指定UI界面&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;5. 富文本字体颜色&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Text.text = “#000000”.GetRichTextFromTextColor(“文本内容”)；   //富文本字体颜色&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;6. 通过文本颜色获得Color&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Text.color = “#000000”.GetColor();  //通过文本颜色获得Color&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;7. 镜像图片&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;对称图片美术那边如果只出一半 添加mirror脚本即可&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;8. 震动效果&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;DataChangeBroadcast.Instance.RaiseEvent(DataChangeType.NiceVibrations, 3);//震动效果&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;9. 表数据不对的可能解决方案&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;C:\Users\Administrator\AppData\LocalLow\topgamesinc\Rg_alpha\configure 表数据缓存的路径，如果出现数据不对的情况下，可以尝试清理这个文件夹&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;10. Dropdown下滑时变多个内部组件颜色&lt;/h3&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_001.png&quot; /&gt;
+- 比如这种修改 文字+颜色 ，将Dropdown的Template下Item的toggle替换为ToggleRG组件，结合 ToggleColorChange组件，可在对应 进入/放开/选中状态下 修改多个UI组件颜色&lt;/p&gt;
+&lt;h3&gt;11. CoroutineRunner的协程使用方法.&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;CoroutineRunner.Start();不返回对象,由CoroutineRunner内部管理.协程执行完成后,自行入池,或者内部销毁&lt;/li&gt;
+&lt;li&gt;CoroutineRunner.StartManual();返回对象,需要手动管理.常用模式:&lt;/li&gt;
+&lt;/ul&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;if (cor != null) //使用前先保证清理.
+{
+    CoroutineRunner.Stop(cor);
+}
+
+cor = CoroutineRunner.StartManual(CheckAllConnectionResults());
+
+//清理
+if (cor != null)
+{
+    CoroutineRunner.Stop(cor);
+    cor = null;//置空,确保不重复stop.
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;12. LoadObjectProxy使用&lt;/h3&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;private LoadObjectProxy effectProxy;
+
+private void OnDestroy()
+{
+    if (effectProxy != null)
+    {
+        LoadObjectProxy.Despawn(effectProxy);
+        effectProxy = null;
+    }
+}
+
+private Transform GetFXParent()
+{
+    throw new Exception(&amp;quot;XXX&amp;quot;);//
+}
+
+void InitProxy()
+{
+    if(effectProxy == null)
+    {
+        effectProxy = new LoadObjectProxy();
+        effectProxy.Init(GetFXParent(),OnLoaded);
+    }
+}
+
+private void OnLoaded(LoadObjectProxy proxy)
+{
+    if (this == null || fxParent == null)
+    {
+        CLog.Warning($&amp;quot;$OnLoaded:{this}:fxParent{fxParent}:target:{proxy?.Target}:{effectProxy == proxy}&amp;quot;);
+        proxy?.ClearResult();
+        return;
+    }
+    if (effectProxy!=null &amp;amp;&amp;amp; proxy == effectProxy)
+    {
+        if (effectProxy.Target != null)
+        {
+            InitQualityEffect(effectProxy.Target);
+        }
+    }
+}
+private void InitQualityEffect(Transform effectTarget)
+{
+    effectTarget.transform.localPosition = Vector3.zero;
+    effectTarget.transform.localScale = Vector3.one;
+    effectTarget.gameObject.PlayParticles();
+}
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;13. PrefabHolder使用&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;PrefabHolder挂GameObject上.&lt;/li&gt;
+&lt;li&gt;将特效拖动到PrefabHolder,PrefabSource.
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_002.jpg&quot; /&gt;&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;14. UIParticle使用. 特效层级&lt;/h3&gt;
+&lt;p&gt;UIParticle使用&lt;/p&gt;
+&lt;h3&gt;15. RenderTextureCatcher使用&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;创建的RenderTexture会安全的释放.&lt;/li&gt;
+&lt;li&gt;确保内部的尺寸变化时候,能正常维护.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;var catcher = rawImage.gameObject.GetOrAddComponent&amp;lt;RenderTextureCatcher&amp;gt;();
+RectTransform tran = rawImage.rectTransform;
+catcher.Catch((int)tran.rect.width, (int)tran.rect.height, RenderTextureFormat.ARGB32);
+rawImage.texture = catcher.texture;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;16. 常用开界面Utils封装.&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;MessageBoxUtils. Alert,单确认框.&lt;/li&gt;
+&lt;li&gt;ConfirmBoxUtils.封装UITwoButtonDialog.Confirm确认提示框.&lt;/li&gt;
+&lt;li&gt;TipsUtils.封装UIPopupTipsDialog,UIDetailWindow.&lt;/li&gt;
+&lt;li&gt;ViewUtils. 通用开界面接口&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;17. 顶部标题、资源显示及返回按钮&lt;/h3&gt;
+&lt;p&gt;用到右下角返回按钮的界面都需要继承PopupWindow，根据需求设置当前界面显示的枚举
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_003.png&quot; /&gt;
+1. 只显示标题和返回按钮选择：Titile，并再下面填入标题多语言Key
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_004.png&quot; /&gt;
+1. 如果标题后需要跟着详情说明选择：ReportTitle，并在逻辑中调用
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_005.png&quot; /&gt;
+1. 如果只需显示返回按钮选择：OnlyReturn
+1. 如果顶部需要显示资源则需要在代码中设置相关资源显示
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_006.png&quot; /&gt;
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_096_007.png&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;特权 (获取对应特权参数)&lt;/h2&gt;
+&lt;h3&gt;1. 战车副本系列门票 恢复次数&lt;/h3&gt;
+&lt;p&gt;NewPrivilegeDataManager.DungenonTicketRecoveryTimesAdd(Msg.dungeon_type.对应战车副本类型)&lt;/p&gt;
+&lt;h3&gt;2. 战车副本系列门票 上限&lt;/h3&gt;
+&lt;p&gt;NewPrivilegeDataManager.DungenonTicketMaximumTimesAdd(Msg.dungeon_type.对应战车副本类型)&lt;/p&gt;
+&lt;h3&gt;3. 免费挂机加速次数&lt;/h3&gt;
+&lt;p&gt;NewPrivilegeDataManager.GetPrivilegeIntValue(PrivilegeRGType.OnHookFreeTimes)&lt;/p&gt;
+&lt;h3&gt;4. 钻石挂机次数&lt;/h3&gt;
+&lt;p&gt;NewPrivilegeDataManager.GetPrivilegeIntValue(PrivilegeRGType.OnHookGemTimes)&lt;/p&gt;
+&lt;h3&gt;5. 挑战令上限&lt;/h3&gt;
+&lt;p&gt;NewPrivilegeDataManager.GetPrivilegeIntValue(PrivilegeRGType.ChangellengTimes)&lt;/p&gt;
+&lt;h2&gt;3D模型资源制作及导入unity相关技术流程&lt;/h2&gt;
+&lt;p&gt;特效路径归类
+RG项目：3D模型资源制作及导入unity相关技术流程
+empty_85,empty_8 是全透明图片,可以用来防止第一次白图的.
+每次setActive都会导致大量gc,本地已经有了数据信息,可以在start里面添加一次事件.&lt;/p&gt;
+&lt;h2&gt;主界面活动图标优化-前端开发&lt;/h2&gt;
+&lt;h2&gt;&lt;a href=&quot;https://friends.tuqingyu.xyz/blog/post19.html?product=rungoddness&quot;&gt;RG5.0红点系统使用文档.md&lt;/a&gt;&lt;/h2&gt;
+&lt;p&gt;RG项目图文混排制作使用&lt;/p&gt;</content:encoded>
+    </item>
+    <item>
+      <title>RG场景地编规范</title>
+      <link>https://friends.tuqingyu.xyz/blog/post20.html</link>
+      <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post20.html</guid>
+      <pubDate>Wed, 03 Dec 2025 00:00:00 +0000</pubDate>
+      <description>unity注意事项</description>
+      <content:encoded>&lt;h1&gt;unity注意事项&lt;/h1&gt;
+&lt;p&gt;1.一定要设置为线性空间，不是伽马空间。
+2.&lt;/p&gt;
+&lt;h1&gt;模型篇&lt;/h1&gt;
+&lt;p&gt;模型制作单位改为米，导出FBX时一定要重置，一定要重置，一定要重置，然后Y轴向上，物体导出坐标归零，重要的事情说三遍！！！！！！&lt;/p&gt;
+&lt;h2&gt;命名规范：&lt;/h2&gt;
+&lt;p&gt;FBX：SM_
+贴图：T_  (unity中使用的shader通道R代表高光，G代表自发光，所以贴图可以加后缀，T_XXX_R, T_XXX_G)
+材质球：M_
+prafab：举例 ： 白天  ：Bog02_01   夜晚  Bog02_Night_01&lt;/p&gt;
+&lt;p&gt;地块命名统一使用ground命名，禁止使用其他单词命名。举例：desert_03_ground_01，desert_03_ground_02，desert_03_ground_03&lt;/p&gt;
+&lt;h2&gt;尺寸规范：&lt;/h2&gt;
+&lt;p&gt;RG使用的是三个地块循环的方式，所以我们目前只需要做3块地块，每个地块的长30米，宽67米，（长度30米，宽度是左边草坪30米，中间马路7米，右边草坪30米）如下图：
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_001.png&quot; /&gt;&lt;/p&gt;
+&lt;h1&gt;贴图合批篇&lt;/h1&gt;
+&lt;h2&gt;1.贴图合批&lt;/h2&gt;
+&lt;p&gt;模型导入unity后，需要贴图合批，合批贴图大小为2048&lt;em&gt;2048，把所有贴图合并到一张2048&lt;/em&gt;2048贴图中，地表可分为3张单独贴图&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_002.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;shader中有高光和自发光贴图，这里需要考虑下高光物件要放在同一张贴图中，这样调节一个shader，就基本完成最终效果，不够16张其余空间可留空，像上图一样右下角为空。&lt;/p&gt;
+&lt;h2&gt;2.合批3dmax工具&lt;/h2&gt;
+&lt;p&gt;&lt;img alt=&quot;120X120.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_003.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;这是3Dmax UV合批工具，使用方法，直接把小工具拖入3dmax里面就可以了。非常简单。&lt;/p&gt;
+&lt;h1&gt;导入unity篇&lt;/h1&gt;
+&lt;p&gt;导入unity中，切记，不要跨资源使用，例如，你做的是城市，你用了野外问价夹里的树，为了避免之后容易出错，就算要使用野外的树，也要把野外文件夹里的所有资源包括模型+贴图统一拷贝到城市文件夹中。城市的引用必须走城市文件夹下的资源，不能跨资源，不能跨资源，不能跨资源。&lt;/p&gt;
+&lt;h2&gt;1.导入unity中的文件夹规范：&lt;/h2&gt;
+&lt;p&gt;上图是文件夹规范，按照上图来创建。&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;4e71a830_09cd_42f6_aea1_8a2de9769203.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_004.png&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;2.RG目前是三个地块循环调用，三个地块的prefab坐标为 -30  0  30&lt;/h2&gt;
+&lt;p&gt;&lt;img alt=&quot;34a3d04b_e39f_4657_80b2_eb33bb0e8480.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_005.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_006.png&quot; /&gt;
+程序调用的就是这三个地块的prefab，保存路径为：Assets/PackageRes/Raw/Category/Prefabs/RunEscapePrefabs/
+天空球prefab路径为：
+Assets/PackageRes/Raw/Category/Prefabs/RunEscapePrefabs/SceneRoots/
+地面Y轴为0的时候会影响上阵，排阵队列特效，所以我们要再做地面的时候Y轴为-0.02与-0.04之间&lt;/p&gt;
+&lt;h2&gt;3.RG摄像机设置：&lt;/h2&gt;
+&lt;h3&gt;1) . 跑酷摄像机数值&lt;/h3&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_007.png&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;2）.战斗摄像机数值&lt;/h3&gt;
+&lt;p&gt;&lt;img alt=&quot;c02be6a1_5aa6_4777_85b2_f328d9392883.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_008.png&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;4.地块prefab结构&lt;/h2&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_009.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_010.png&quot; /&gt;
+上图为RG项目中所用的prefab结构，下图为解释。&lt;/p&gt;
+&lt;h2&gt;5.地块合批在结构上挂脚本&lt;/h2&gt;
+&lt;p&gt;1）最上层prefab需要挂脚本，一个是烘焙贴图beke到prefab上的脚本&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;552794c0_bccd_461e_b3ae_338b7aa8d138.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_011.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;2）lod功能已经弃用。忽略
+3）static_batch这个物体里是存放了所有的资源，所以添加脚本static_batch进行批处理。&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;3101a851_af3b_4a5d_b086_f03ba7642fd3.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_012.png&quot; /&gt;&lt;/p&gt;
+&lt;h1&gt;shader材质篇&lt;/h1&gt;
+&lt;h2&gt;1.RG  shader&lt;/h2&gt;
+&lt;p&gt;RG使用的shader是二次元shader，shader有二分功能，有shader需求联系TA。&lt;/p&gt;
+&lt;h3&gt;描边&lt;/h3&gt;
+&lt;p&gt;OpaqueOutline&lt;/p&gt;
+&lt;h3&gt;UV移动物体的，skybox&lt;/h3&gt;
+&lt;p&gt;ElementUnlit_UVMove_Cutout
+ElementUnlit_UVMove_Transparent
+ElementUnlit_UVMove_Transparent_NoFog&lt;/p&gt;
+&lt;h3&gt;cutout就是透贴，transparent就是半透&lt;/h3&gt;
+&lt;p&gt;ElementUnlit_Cutout
+ElementUnlit_Cutout_NoFog
+ElementUnlit_Transparent&lt;/p&gt;
+&lt;h3&gt;采样草&lt;/h3&gt;
+&lt;p&gt;Vegetation_Lightmap_RS&lt;/p&gt;
+&lt;h3&gt;水面反射&lt;/h3&gt;
+&lt;p&gt;Water_EasyReflect
+使用最多的为描边shader OpaqueOutline 如下图：
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_013.png&quot; /&gt;
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_014.png&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;烘焙草的方法&lt;/h3&gt;
+&lt;p&gt;材质需要给赋予urp/baked lit，烘焙完成后在替换我们自己的shader（Opaque）
+烘焙前shader&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;9225f7d9_b50f_4ded_8bfa_f693e3dca482.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_015.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;烘焙后shader&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_016.png&quot; /&gt;&lt;/p&gt;
+&lt;h1&gt;实时光篇&lt;/h1&gt;
+&lt;p&gt;场景仅需要
+- 1盏 实时光（Light）&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;1盏 角色光 （CharacterLight）&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;img alt=&quot;28990fb3_63ac_49bf_8362_0959a054db76.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_017.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;54c34595_360f_4191_ba03_9f7588b53c53.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_018.png&quot; /&gt;&lt;/p&gt;
+&lt;h1&gt;灯光烘焙篇&lt;/h1&gt;
+&lt;h2&gt;1.烘焙前所需要做的事情&lt;/h2&gt;
+&lt;p&gt;1）烘焙贴图一个场景最大只用一张2048*2048的贴图。
+2）prefab内除特效外都要勾选静态。
+3）Lightmapping中的Scale In Lightmap 只需设置主mesh，_mid的Lodmesh程序做过处理，是主mesh的一半&lt;/p&gt;
+&lt;p&gt;（举例：ground_1 为主mesh ，ground_1_mid为Lodmesh）
+4）烘焙完成后需要bake下灯光贴图，好让贴图贴在prefab脚本上。选中菜单栏Assets/Bake prefab Lightmaps ，bake完成后需要测试是否成功，复制三个地块，然后看看是否变黑，如果变黑bake出错，如果没有任何变化bake成功。
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_019.png&quot; /&gt;
+5）bake完成，复制出新的三个prefab，要拼接在一起看一下是否有接缝。每个地块Position的z轴为 60   90  120   ，然后查看地块与地块之间的接缝是否明显，如果有接缝可手动绘制灯光贴图解决接缝问题。&lt;/p&gt;
+&lt;h1&gt;后期效果文件篇&lt;/h1&gt;
+&lt;p&gt;摄像机上挂在的后效文件都是固定的。都已经调整好了，无需再调整，调整过大，会影响所有场景内角色释放特效的颜色色相。
+只需要挂在默认后期效果文件即可。如下图：
+默认后期效果命名为：CameraProfileType_GJ  下面是默认数值，参数基本是不可动的，动了会影响特效。&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;1a32a6f9_1aca_4e6c_8fe5_471a51c691cd.png&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_020_020.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;后续继续增加制作流程。。。。。&lt;/p&gt;</content:encoded>
+    </item>
+    <item>
       <title>红点系统使用文档</title>
       <link>https://friends.tuqingyu.xyz/blog/post19.html</link>
       <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post19.html</guid>
@@ -4579,6 +5474,263 @@ https://os3tzyabw2.feishu.cn/drive/folder/GhhWfJQATl0QyOdIIrsctGjSnv0&lt;/p&gt;
 &lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_007_021.png&quot; /&gt;
 完成请勾选对号 ，需要填预估WH，实际WH，排期，和新PP类型&lt;/p&gt;
 &lt;hr /&gt;</content:encoded>
+    </item>
+    <item>
+      <title>PrefabHolder</title>
+      <link>https://friends.tuqingyu.xyz/blog/post1.html</link>
+      <guid isPermaLink="true">https://friends.tuqingyu.xyz/blog/post1.html</guid>
+      <pubDate>Wed, 03 Dec 2025 00:00:00 +0000</pubDate>
+      <description>prefab中特效的处理方式</description>
+      <content:encoded>&lt;h1&gt;prefab中特效的处理方式&lt;/h1&gt;
+&lt;p&gt;本文讨论了 prefab 中特效的处理方式，旨在解决特效嵌入 prefab 导致的资源卸载困难和纹理资源冗余问题，同时统一制作方式并减少程序接入。关键要点包括：
+1. 特效处理方式：使用 PrefabHolder 动态加载特效 prefab，用 SortingGroup 控制 prefab 层级（UIParticle 自带层级无需处理），特效偏移和缩放记录在挂 prefab 的 transform 节点，复杂情况需程序监控 PrefabHolder 加载完成事件处理，层级复杂时使用 UIParticle。&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;
+&lt;p&gt;基于 UIParticle 的特效处理：UIParticle 需要设置 Scale，虽未实现但给出了具体步骤示例。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;特效处理步骤：选中特效定位位置，右键解包，清理除 SortingGroup 外的脚本并删除特效下节点，添加 Prefab 节点并将特效 prefab 拖入 PrefabHolder，预览特效，保存前确保特效不在显示树，最后进入游戏检测。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;特效未加载：检查 AutoLoad 是否被选中，点击检测按钮检测对象是否存在。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;特效缩放不对：注意资源本身 transform 坐标、旋转和 scale，PrefabHolder 上的位置和旋转是特效加载后的位置和旋转值。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;特效位置不对：同特效缩放问题，注意资源本身 transform 坐标、旋转和 scale 以及 PrefabHolder 上的位置和旋转。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;层级不对：添加 UIParticle 则调整自然层级，非 UIParticle 需在节点添加 SortingGroup 并用 ChildCanvas 调整其值。&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;解决问题：&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;
+&lt;p&gt;特效嵌入prefab，导致资源卸载困难&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;特效嵌入prefab，导致纹理资源冗余&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;制作方式统一&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;最大程度减少程序接入&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;一. 处理方式：&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;使用PrefabHolder动态加载特效prefab&lt;/li&gt;
+&lt;li&gt;使用SortingGroup控制prefab的层级.(UIParticle自带层级,不用处理)&lt;/li&gt;
+&lt;li&gt;特效偏移和缩放记录在挂prefab的transform节点.&lt;/li&gt;
+&lt;li&gt;复杂情况,需要程序监控PrefabHolder的加载完成事件处理.&lt;/li&gt;
+&lt;li&gt;在层级复杂到SortGroup无法处理,使用UIParticle&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;二. 基于UIParticle的特效处理&lt;/h2&gt;
+&lt;p&gt;未实现. UIParticle需要设置 Scale.&lt;/p&gt;
+&lt;p&gt;具体步骤.
+举例:
+prefab:UIGeneralStarPanel28
+特效:fx_star_up
+说明: 当前文件只有节点引用,所有不用添加任何代码.
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_001.jpg&quot; /&gt;&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;选中fx_star_up.点select,定位到fx_star_up特效在项目中的位置.
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_002.jpg&quot; /&gt;&lt;/li&gt;
+&lt;li&gt;点击fx_star_up,右键-&amp;gt;Prefab-&amp;gt;unPack.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_003.png&quot; /&gt;
+1. 清理fx_star_up上的除了SortingGroup的其他脚本.并删除特效下节点.&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_004.jpg&quot; /&gt;
+1. 添加Prefab节点.并将特效prefab拖入到PrefabHolder的prefab栏.
+&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_005.jpg&quot; /&gt;
+1. 预览特效.点击预览,可以查看特效在prefab中的表现. 这里主要只能调整包括SortingGroup,和节点的位置和缩放.&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_006.jpg&quot; /&gt;
+1. 保存. 保存前,先清理下确保特效不在显示树上.&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;飞书文档 - 图片&quot; src=&quot;https://friends.tuqingyu.xyz/blog/images/img_001_007.jpg&quot; /&gt;&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;进入游戏检测.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;注意事项:&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;特效未加载.
+检查AutoLoad是否被选中.点击检测按钮,检测对象是否存在.&lt;/li&gt;
+&lt;li&gt;特效缩放不对
+注意资源本身transform坐标 旋转和scale。PrefabHolder上的位置和选择,是特效加载后的位置和旋转值&lt;/li&gt;
+&lt;li&gt;特效位置不对
+注意资源本身transform坐标 旋转和scale。PrefabHolder上的位置和选择,是特效加载后的位置和旋转值&lt;/li&gt;
+&lt;li&gt;层级不对
+如果特效添加了UIParticle.那么调整自然层级.就可以了
+如果非UIParticle,需要在节点上添加SortingGroup,然后使用ChildCanvas来调整SortingGroup的值.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr /&gt;
+&lt;pre&gt;&lt;code class=&quot;language-csharp&quot;&gt;using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Events;
+using Object = UnityEngine.Object;
+
+/// &amp;lt;summary&amp;gt;
+/// 目的:解除Prefab之间的直接依赖.
+/// 支持加载Prefabs目录下的资源.
+/// &amp;lt;/summary&amp;gt;
+public class PrefabHolder : MonoBehaviour
+{
+    /// &amp;lt;summary&amp;gt;
+    /// 加载路径.
+    /// &amp;lt;/summary&amp;gt;
+
+    private LoadObjectProxy proxy;
+    [SerializeField] private Vector3 localPosition;
+    [SerializeField] private Quaternion rotation;
+    [HideInInspector][SerializeField] private string PrefabSource;
+    [HideInInspector][SerializeField] private bool AutoLoad = true;
+
+    public String Source =&amp;gt; PrefabSource;
+    public Transform Target =&amp;gt; proxy != null ? proxy.Target : null;
+
+    private bool isLoaded = false;
+
+    /// &amp;lt;summary&amp;gt;
+    /// OnDestroy会自动清理事件监听.
+    /// &amp;lt;/summary&amp;gt;
+    //ky public UnityEvent&amp;lt;string, GameObject&amp;gt; CompleteEvent = new PrefabLoadCompleteEvent();
+    private void Start()
+    {
+#if UNITY_WEBGL || WEIXINMINIGAME
+        return;
+#endif
+        if (!string.IsNullOrEmpty(PrefabSource) &amp;amp;&amp;amp; AutoLoad)
+        {
+            InitObjectProxy();
+            proxy.Load(string.Empty, PrefabSource);
+        }
+    }
+
+    protected virtual Transform GetParent()
+    {
+        return this.transform;
+    }
+
+    private void InitObjectProxy()
+    {
+        if (proxy == null)
+        {
+            //ky proxy = LoadObjectProxy.Spawn();
+            proxy.Init(GetParent(), OnLoadObj, null, null);
+        }
+    }
+
+    /// &amp;lt;summary&amp;gt;
+    ///
+    /// &amp;lt;/summary&amp;gt;
+    /// &amp;lt;param name=&amp;quot;source&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;param name=&amp;quot;isAutoLoad&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    /// &amp;lt;param name=&amp;quot;loadedAction&amp;quot;&amp;gt;&amp;lt;/param&amp;gt;
+    public void SetSource(string source)
+    {
+        InitObjectProxy();
+        /*ky
+        if (proxy.IsResultTarget(string.Empty, source))
+        {
+            return;
+        }*/
+
+        proxy.Load(string.Empty, source);
+    }
+
+    public bool IsLoaded()
+    {
+        return isLoaded;
+    }
+
+    public void Load()
+    {
+#if UNITY_WEBGL || WEIXINMINIGAME
+        return;
+#endif
+        if (isLoaded || AutoLoad)
+        {
+            return;
+        }
+        if (!string.IsNullOrEmpty(PrefabSource))
+        {
+            InitObjectProxy();
+            proxy.Load(string.Empty, PrefabSource);
+        }
+    }
+
+
+    public void InitData(string source, bool isAutoLoad = false, Vector3 position = default, Quaternion rotation = default)
+    {
+        this.PrefabSource = source;
+        this.AutoLoad = isAutoLoad;
+        this.localPosition = position;
+        this.rotation = rotation;
+    }
+
+    private void OnLoadedComplete(string PrefabSource, Transform target)
+    {
+        try
+        {
+            //ky CompleteEvent.Invoke(PrefabSource, target?.gameObject);
+        }
+        catch (Exception e)
+        {
+            //ky CLog.Error(e.ToString());
+        }
+    }
+
+    private void OnLoadObj(LoadObjectProxy obj)
+    {
+        if (obj == proxy)
+        {
+            //ky CLog.Log(SysLogType.Res, $&amp;quot;ResLoaded:{PrefabSource},Target:{obj.Target}&amp;quot;);
+            if (obj.Target != null)
+            {
+                obj.Target.localPosition = localPosition;
+                obj.Target.rotation = rotation;
+                if (transform != null)
+                {
+                    SetLayer(obj.Target.gameObject, transform.gameObject.layer, true);
+                }
+            }
+            OnLoadedComplete(PrefabSource, obj.Target);
+            isLoaded = true;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (proxy != null)
+        {
+            LoadObjectProxy.Despawn(proxy);
+            proxy = null;
+        }
+
+        //ky CompleteEvent?.RemoveAllListeners();
+    }
+
+    private static void SetLayer(UnityEngine.GameObject gObject, int layer, bool includeChildren = false)
+    {
+        if (gObject == null)
+        {
+            return;
+        }
+        gObject.layer = layer;
+        if (includeChildren)
+        {
+            foreach (Transform child in gObject.transform)
+            {
+                SetLayer(child.gameObject, layer, true);
+            }
+        }
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;</content:encoded>
     </item>
   </channel>
 </rss>

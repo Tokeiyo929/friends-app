@@ -25,11 +25,9 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         return String(decoding: try! JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    private var phoneFields: String {
+    private var phonesJSON: String {
         let numbers = Self.phones.withLock { $0 }
-        let primary = String(decoding: try! JSONEncoder().encode(numbers.first), as: UTF8.self)
-        let extras = String(decoding: try! JSONEncoder().encode(Array(numbers.dropFirst())), as: UTF8.self)
-        return #""phone":\#(primary),"extra_phones":\#(extras)"#
+        return String(decoding: try! JSONEncoder().encode(numbers), as: UTF8.self)
     }
 
     static func requests(_ url: URL) -> Int {
@@ -116,17 +114,17 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         case ("GET", "/api/friends"):
             return (200, """
             {"place_cities":{"海滨大学":"广州","星图科技":"上海"},"friends":[
-                {"id":1,"name":"林晓雨",\(phoneFields),"added_at":"2020-09-01T00:00:00.000Z","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace")),
+                {"id":1,"name":"林晓雨","phones":\(phonesJSON),"added_at":"2020-09-01T00:00:00.000Z","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace")),
                  "city":\(profileJSON("city"))},
-                {"id":2,"name":"陈言","phone":"135 0000 0793","avatar_url":"https://example.invalid/missing","resume":" 海滨大学 "},
-                {"id":"3","name":"Alex Chen · 开源社区开发者大会志愿者小组","phone":"+1 202 555 0142","added_at":"2021-04-22T10:20:00Z","resume":"星图科技"},
-                {"id":4,"name":null},{"id":5,"name":"许嘉禾","phone":"186 0000 0306","resume":"星图科技"},
-                {"id":6,"name":"邹然","resume":"海滨大学"},{"id":7,"name":"周知遥","phone":"139 0000 0632","resume":null},
+                {"id":2,"name":"陈言","phones":["135 0000 0793"],"avatar_url":"https://example.invalid/missing","resume":" 海滨大学 "},
+                {"id":"3","name":"Alex Chen · 开源社区开发者大会志愿者小组","phones":["+1 202 555 0142"],"added_at":"2021-04-22T10:20:00Z","resume":"星图科技"},
+                {"id":4,"name":null},{"id":5,"name":"许嘉禾","phones":["186 0000 0306"],"resume":"星图科技"},
+                {"id":6,"name":"邹然","resume":"海滨大学"},{"id":7,"name":"周知遥","phones":["139 0000 0632"],"resume":null},
                 {"id":8,"name":"林夕","resume":"广州青禾工作室","added_at":"2022-03-01T00:00:00Z"}]}
             """)
         case ("GET", "/api/friends/1"):
             return (200, """
-            {"friend":{"id":1,"name":"林晓雨",\(phoneFields),"city":\(profileJSON("city")),"birthday":\(profileJSON("birthday")),
+            {"friend":{"id":1,"name":"林晓雨","phones":\(phonesJSON),"city":\(profileJSON("city")),"birthday":\(profileJSON("birthday")),
               "added_at":"2020-09-01T00:00:00.000Z","description":"产品设计师，喜欢摄影和徒步。",
               "notes":"大学摄影社同学。\\n下次见面记得带上冲洗好的胶片照片。","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace"))}}
             """)

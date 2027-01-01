@@ -29,12 +29,12 @@ export async function friends(sql, request, id, cityConfig) {
   if (request.method === "GET") {
     if (id === null) {
       const rows = await sql.query(`
-        SELECT p.id, p.name, p.phone, f.extra_phones, p.city, p.avatar_url, p.added_at, f.resume, f.workplace
+        SELECT p.id, p.name, f.phones, p.city, p.avatar_url, p.added_at, f.resume, f.workplace
         FROM friends f JOIN people p ON p.id = f.id`);
       return json({ friends: rows, place_cities: placeCities(cityConfig) });
     }
     const [friend] = await sql.query(`
-      SELECT p.id, p.name, p.phone, f.extra_phones, f.birthday, p.city, p.description,
+      SELECT p.id, p.name, f.phones, f.birthday, p.city, p.description,
              p.avatar_url, p.notes, p.added_at, f.resume, f.workplace
       FROM friends f JOIN people p ON p.id = f.id WHERE f.id = $1`, [id]);
     return friend ? json({ friend }) : notFound();
@@ -65,15 +65,12 @@ export async function friends(sql, request, id, cityConfig) {
     return `${key} = $${params.push(value)}`;
   }
   const updates = friendFields.map(assignment);
-  const assignments = fields.map(assignment);
-  if (phones) {
-    assignments.push("phone = $" + params.push(phones[0] ?? null));
-    updates.push("extra_phones = $" + params.push(phones.slice(1)) + "::text[]");
-  }
+  if (phones) updates.push("phones = $" + params.push(phones) + "::text[]");
   const target = updates.length
     ? `UPDATE friends SET ${updates.join(", ")} WHERE id = $1 RETURNING id`
     : "SELECT id FROM friends WHERE id = $1 FOR UPDATE";
-  const query = assignments.length
+  const assignments = fields.map(assignment);
+  const query = fields.length
     ? `WITH target AS (${target})
        UPDATE people SET ${assignments.join(", ")} WHERE id IN (SELECT id FROM target) RETURNING id`
     : target;

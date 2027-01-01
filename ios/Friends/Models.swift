@@ -81,8 +81,7 @@ struct Friend: Decodable, Identifiable {
             (try? fields.decode(String.self, forKey: key))?.trimmed
         }
         name = text(.name)
-        let extras = try fields.decodeIfPresent([String].self, forKey: .extraPhones) ?? []
-        phones = Self.cleanPhones([text(.phone) ?? ""] + extras)
+        phones = Self.cleanPhones(try fields.decodeIfPresent([String].self, forKey: .phones) ?? [])
         birthday = text(.birthday)
         avatarUrl = text(.avatarUrl)
         addedAt = text(.addedAt)
@@ -94,7 +93,7 @@ struct Friend: Decodable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, phone, extraPhones, birthday, avatarUrl, addedAt, city, description, notes, resume, workplace
+        case id, name, phones, birthday, avatarUrl, addedAt, city, description, notes, resume, workplace
     }
 
     var displayName: String {
@@ -149,7 +148,13 @@ struct Friend: Decodable, Identifiable {
         query.isEmpty || displayName.localizedCaseInsensitiveContains(query)
             || workplace?.localizedCaseInsensitiveContains(query) == true
             || cityLabel.localizedCaseInsensitiveContains(query)
-            || phones.contains { Self.compactNumber($0).contains(Self.compactNumber(query)) }
+            || matchingPhone(query) != nil
+    }
+
+    func matchingPhone(_ query: String) -> String? {
+        let term = Self.compactNumber(query)
+        guard !term.isEmpty else { return nil }
+        return phones.first { Self.compactNumber($0).contains(term) }
     }
 
     static func cleanPhones(_ values: [String]) -> [String] {

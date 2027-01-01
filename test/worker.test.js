@@ -20,6 +20,7 @@ const env = {
   },
 };
 const sql = { query: async (query, params) => (await db.query(query, params)).rows };
+const profileMigration = readFileSync(new URL("../scripts/add_friend_birthday_phones.sql", import.meta.url), "utf8");
 
 before(async () => {
   await db.exec(`
@@ -27,12 +28,13 @@ before(async () => {
       phone text, province text, city text, description text, avatar_url text, notes text, added_at timestamptz);
     CREATE TABLE friends (id int PRIMARY KEY REFERENCES people, resume text);
     INSERT INTO people (id, name, notes) VALUES (1, 'A', 'note'), (2, 'B', null), (3, null, null);
+    UPDATE people SET phone = ' 123 ' WHERE id = 1;
     INSERT INTO friends VALUES (1, 'first'), (3, null);
     CREATE TABLE resume (id serial PRIMARY KEY, kind text NOT NULL, start_date text NOT NULL,
       end_date text, title text NOT NULL, subtitle text NOT NULL, detail text NOT NULL);
   `);
-  for (const name of ["add_friend_workplace", "add_friend_birthday_phones"]) {
-    const migration = readFileSync(new URL("../scripts/" + name + ".sql", import.meta.url), "utf8");
+  const workplaceMigration = readFileSync(new URL("../scripts/add_friend_workplace.sql", import.meta.url), "utf8");
+  for (const migration of [workplaceMigration, profileMigration]) {
     await db.exec(migration);
     await db.exec(migration);
   }
@@ -59,7 +61,9 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   const { friends } = await call("/api/friends");
   assert.equal(friends.length, 2);
   assert.deepEqual(Object.keys(friends[0]).sort(),
-    ["added_at", "avatar_url", "city", "extra_phones", "id", "name", "phone", "resume", "workplace"]);
+    ["added_at", "avatar_url", "city", "id", "name", "phones", "resume", "workplace"]);
+  assert.deepEqual(friends.find(f => f.id === 1).phones, ["123"]);
+  assert.deepEqual(friends.find(f => f.id === 3).phones, []);
   assert.equal(friends.find(f => f.id === 1).resume, "first");
   assert.equal(friends.find(f => f.id === 3).resume, null);
   assert.equal((await call("/api/friends/1")).friend.notes, "note");
@@ -69,7 +73,8 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   assert.equal((await call("/api/friends/1", "PATCH", { phones: ["100"], resume: "new" })).ok, true);
   const { friend } = await call("/api/friends/1");
   assert.equal(friend.name, "O'Brien");
-  assert.equal(friend.phone, "100");
+  assert.deepEqual(friend.phones, ["100"]);
+  assert.equal("phone" in friend, false);
   assert.equal(friend.resume, "new");
   assert.equal((await call("/api/friends")).friends.find(f => f.id === 1).resume, friend.resume);
 });
@@ -171,16 +176,42 @@ test("多号码与生日可一起保存，支持修改、删除主号码、清�
   }
   assert.deepEqual((await call(path)).friend, original);
   assert.equal((await call(path, "PATCH", patch)).ok, true);
-  assert.deepEqual((await call(path)).friend, { ...original, phone: phones[0].trim(), extra_phones: phones.slice(1), birthday: "03-04" });
+  const expected = phones.map(s => s.trim());
+  assert.deepEqual((await call(path)).friend, { ...original, phones: expected, birthday: "03-04" });
   const summary = (await call("/api/friends")).friends.find(f => f.id === 1);
-  assert.deepEqual(summary.extra_phones, phones.slice(1));
+  assert.deepEqual(summary.phones, expected);
+  assert.deepEqual((await sql.query("SELECT phones FROM friends WHERE id=1"))[0].phones, expected);
+  assert.equal((await sql.query("SELECT phone FROM people WHERE id=1"))[0].phone, " 123 ");
   assert.equal("birthday" in summary, false);
   assert.equal((await call(path, "PATCH", { phones: [phones[1], "555-0101"] })).ok, true);
-  assert.deepEqual((await call(path)).friend, { ...original, phone: phones[1], extra_phones: ["555-0101"], birthday: "03-04" });
+  assert.deepEqual((await call(path)).friend, { ...original, phones: [phones[1], "555-0101"], birthday: "03-04" });
   assert.equal((await call(path, "PATCH", { phones: [] })).ok, true);
-  assert.deepEqual((await call(path)).friend, { ...original, phone: null, extra_phones: [], birthday: "03-04" });
-  assert.equal((await call(path, "PATCH", { phones: [original.phone], birthday: "" })).ok, true);
+  await db.exec(profileMigration);
+  assert.deepEqual((await call(path)).friend, { ...original, phones: [], birthday: "03-04" });
+  assert.equal((await call(path, "PATCH", { phones: original.phones, birthday: "" })).ok, true);
   assert.deepEqual((await call(path)).friend, original);
+});
+
+test("已有附加号码时也合并成一个数组，只导入一次", async () => {
+  await db.exec(`
+    BEGIN;
+    CREATE SCHEMA staged;
+    SET LOCAL search_path = staged;
+    CREATE TABLE people(id int PRIMARY KEY, phone text);
+    CREATE TABLE friends(id int PRIMARY KEY, birthday text, extra_phones text[] NOT NULL DEFAULT '{}');
+    INSERT INTO people VALUES (1, '101'), (2, NULL);
+    INSERT INTO friends VALUES (1, '02-29', '{102,103}'), (2, NULL, '{201}');
+  `);
+  try {
+    await db.exec(profileMigration);
+    await db.exec(profileMigration);
+    assert.deepEqual(await sql.query("SELECT * FROM friends ORDER BY id"), [
+      { id: 1, birthday: "02-29", phones: ["101", "102", "103"] },
+      { id: 2, birthday: null, phones: ["201"] },
+    ]);
+  } finally {
+    await db.exec("ROLLBACK");
+  }
 });
 
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {

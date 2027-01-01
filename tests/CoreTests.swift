@@ -44,7 +44,7 @@ enum CoreTests {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let rows = try decoder.decode([Friend].self, from: Data("""
-        [{"id":"1","name":null,"phone":"100 / 200"},{"id":2,"name":" Alice ","phone":"+1 (38) 12-34","added_at":"2025-01-01T01:00:00Z"},
+        [{"id":"1","name":null,"phones":["100","200"]},{"id":2,"name":" Alice ","phones":["+1 (38) 12-34"],"added_at":"2025-01-01T01:00:00Z"},
          {"id":3,"name":"陈","province":"Shanghai","city":"Shanghai","added_at":"2024-02-01T01:23:45.100Z"}]
         """.utf8))
         precondition(Friend.ordered(rows).map(\.id) == [3, 2, 1])
@@ -52,9 +52,10 @@ enum CoreTests {
         precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
         precondition(rows[1].phones == ["+1 (38) 12-34"] && rows[1].matches("1381234"))
         let profile = try decoder.decode(Friend.self, from: Data("""
-        {"id":2,"phone":"  010-1234 ","extra_phones":["+1 202 555 0142","138 0000 0123"],"birthday":"09-18"}
+        {"id":2,"phones":["  010-1234 ","+1 202 555 0142","138 0000 0123"],"birthday":"09-18"}
         """.utf8))
         precondition(profile.phones.count == 3 && profile.matches("5550142") && profile.matches("1380000"))
+        precondition(profile.matchingPhone("555-0142") == "+1 202 555 0142")
         precondition(!profile.matches("0142138") && profile.birthday == "09-18")
         precondition(Friend.phoneProblem(profile.phones) == nil)
         precondition(Friend.phoneProblem(["123-456", "123 456"]) != nil)
@@ -80,7 +81,7 @@ enum CoreTests {
         [{"id":1,"name":"陈一","resume":null},
          {"id":2,"name":"李二","resume":" 海滨大学 "},
          {"id":3,"name":"林三","resume":"North  Studio"},
-         {"id":4,"name":"陈四","resume":"海滨大学","phone":"138 0000 1234"},
+         {"id":4,"name":"陈四","resume":"海滨大学","phones":["138 0000 1234"]},
          {"id":5,"name":"李五","resume":"  "},
          {"id":6,"name":"刘六","resume":"North Studio"},{"id":7}]
         """.utf8))

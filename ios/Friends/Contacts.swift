@@ -28,7 +28,7 @@ struct ContactsView: View {
                         Section {
                             if !folded {
                                 ForEach(group.friends) { friend in
-                                    ContactRow(friend: friend)
+                                    ContactRow(friend: friend, query: term)
                                 }
                             }
                         } header: {
@@ -88,6 +88,7 @@ struct ContactsView: View {
 
 private struct ContactRow: View {
     let friend: Friend
+    let query: String
 
     var body: some View {
         NavigationLink(value: friend.id) {
@@ -104,7 +105,7 @@ private struct ContactRow: View {
                     if let workplace = friend.workplace, !workplace.isEmpty {
                         Text(workplace).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     }
-                    if let phone = friend.phones.first {
+                    if let phone = friend.matchingPhone(query) ?? friend.phones.first {
                         HStack(spacing: 6) {
                             Text(phone)
                             if friend.phones.count > 1 {
@@ -365,7 +366,7 @@ private struct FriendEditor: View {
             Text("电话")
         } footer: {
             if let phoneProblem { Text(phoneProblem).foregroundStyle(.red) }
-            else if phoneRows.count > 1 { Text("第一个号码是主号码。") }
+            else if phoneRows.count > 1 { Text("联系人列表默认显示第一个号码。") }
         }
     }
 

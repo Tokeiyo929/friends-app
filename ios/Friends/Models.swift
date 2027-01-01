@@ -22,46 +22,6 @@ enum SMSLogin {
     }
 }
 
-struct Birthday: Equatable {
-    var year = ""
-    var month = 0
-    var day = 0
-
-    init(_ value: String? = nil) {
-        guard let value else { return }
-        var parts = value.components(separatedBy: "-")
-        if parts.count == 3 { year = parts.removeFirst() }
-        guard parts.count == 2 else { return }
-        month = Int(parts[0]) ?? 0
-        day = Int(parts[1]) ?? 0
-    }
-
-    var isEmpty: Bool { year.isEmpty && month == 0 && day == 0 }
-    var value: String {
-        if isEmpty { return "" }
-        return (year.isEmpty ? "" : year + "-") + String(format: "%02d-%02d", month, day)
-    }
-    var label: String {
-        if isEmpty { return "" }
-        return (year.isEmpty ? "" : year + "年") + "\(month)月\(day)日"
-    }
-    var problem: String? {
-        if isEmpty { return nil }
-        if month == 0 || day == 0 { return "请选择生日的月份和日期" }
-        if !year.isEmpty && year.count != 4 { return "请填写四位出生年份，或留空" }
-        guard PartialDate.valid(year.isEmpty ? "2000-" + value : value) else { return "请检查生日日期" }
-        if !year.isEmpty {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
-            let now = Date()
-            let today = String(format: "%04d-%02d-%02d", calendar.component(.year, from: now),
-                               calendar.component(.month, from: now), calendar.component(.day, from: now))
-            if value > today { return "生日不能晚于今天" }
-        }
-        return nil
-    }
-}
-
 struct Friend: Decodable, Identifiable {
     let id: Int
     let name, avatarUrl, addedAt: String?
@@ -81,7 +41,7 @@ struct Friend: Decodable, Identifiable {
             (try? fields.decode(String.self, forKey: key))?.trimmed
         }
         name = text(.name)
-        phones = Self.cleanPhones(try fields.decodeIfPresent([String].self, forKey: .phones) ?? [])
+        phones = PersonProfile.cleanPhones(try fields.decodeIfPresent([String].self, forKey: .phones) ?? [])
         birthday = text(.birthday)
         avatarUrl = text(.avatarUrl)
         addedAt = text(.addedAt)
@@ -113,7 +73,7 @@ struct Friend: Decodable, Identifiable {
                  birthday: String? = nil, phones: [String]? = nil) -> Self {
         var copy = self
         if let birthday { copy.birthday = birthday.isEmpty ? nil : birthday }
-        if let phones { copy.phones = Self.cleanPhones(phones) }
+        if let phones { copy.phones = PersonProfile.cleanPhones(phones) }
         if let meetingPlace { copy.resume = Self.normalizedPlace(meetingPlace) }
         if let workplace { copy.workplace = workplace.trimmed.isEmpty ? nil : workplace.trimmed }
         // 表单显示中文地名，未改动时保留共享资料里的原始值。
@@ -152,27 +112,9 @@ struct Friend: Decodable, Identifiable {
     }
 
     func matchingPhone(_ query: String) -> String? {
-        let term = Self.compactNumber(query)
+        let term = PersonProfile.compactNumber(query)
         guard !term.isEmpty else { return nil }
-        return phones.first { Self.compactNumber($0).contains(term) }
-    }
-
-    static func cleanPhones(_ values: [String]) -> [String] {
-        values.map(\.trimmed).filter { !$0.isEmpty }
-    }
-
-    static func phoneProblem(_ values: [String]) -> String? {
-        var seen = Set<String>()
-        for phone in values {
-            let number = compactNumber(phone)
-            guard number.wholeMatch(of: #/\+?[0-9]+/#) != nil else { return "请检查电话号码格式" }
-            if !seen.insert(number).inserted { return "电话号码不能重复" }
-        }
-        return nil
-    }
-
-    private static func compactNumber(_ text: String) -> String {
-        text.filter { !" ()（）-".contains($0) }
+        return phones.first { PersonProfile.compactNumber($0).contains(term) }
     }
 }
 

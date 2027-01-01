@@ -25,7 +25,7 @@ jobs:
 
       - name: Compile core tests
         timeout-minutes: 4
-        run: swiftc ios/Friends/{Models,Regions}.swift tests/CoreTests.swift -o /tmp/friends-tests
+        run: swiftc ios/Friends/{Models,Regions,PersonProfile}.swift tests/CoreTests.swift -o /tmp/friends-tests
 
       - name: Run core tests
         timeout-minutes: 2

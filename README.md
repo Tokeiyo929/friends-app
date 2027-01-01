@@ -19,7 +19,7 @@
 在仓库根目录运行核心回归和模拟器巡访。巡访脚本使用 Node.js 22 以上版本构建博客，再把作品集和产品图片复制到模拟器的临时目录。指定一台已启动的 iPhone 模拟器。
 
 ```sh
-swiftc ios/Friends/{Models,Regions}.swift tests/CoreTests.swift -o /tmp/friends-tests
+swiftc ios/Friends/{Models,Regions,PersonProfile}.swift tests/CoreTests.swift -o /tmp/friends-tests
 /tmp/friends-tests
 xcrun simctl list devices available
 export UDID='替换为模拟器 UDID'
@@ -65,9 +65,9 @@ npm run dev
 
 在联系人详情点“城市”，填写或清空所在城市。城市沿用与 contacts-app 共享的 `people.city`。联系人接口不读取或修改 `people.province`。PATCH 可以单独或一起提交 `city`、`workplace`，空字符串清空对应字段，省略则保留原值。修改城市不会改变认识地点分组。
 
-首次部署生日和多号码功能前执行 `scripts/add_friend_birthday_phones.sql`。它为 `friends` 增加可空的 `birthday` 和默认为空数组的 `phones`。仅第一次创建数组时从 `people.phone` 导入已有号码，后续读写独立于 contacts-app。重复执行不会重复导入。
+首次部署生日和多号码功能前执行 `scripts/shared_person_profile.sql`，与家庭联系人 `003_shared_person_profile.sql` 是同一份迁移。两个服务按相同的 `people.id` 共用姓名、电话号码数组、生日、城市、头像、描述和备注。首次建列时导入原号码和家庭联系人的出生年份。再次执行不会覆盖后续修改或恢复已经清空的字段。
 
-- 在联系人详情点“生日”或“电话”即可编辑。生日按公历记录，年份可选。详情接口返回 `birthday`，PATCH 接受 `MM-DD` 或 `YYYY-MM-DD`，空字符串清除生日。
+- 在联系人详情点“生日”或“电话”即可编辑。生日按公历记录，支持仅年份、仅月日或完整日期。详情接口返回 `birthday`，PATCH 接受 `YYYY`、`MM-DD` 或 `YYYY-MM-DD`，空字符串清除生日。
 - 在编辑页点“添加号码”可逐条添加，点减号可移除，保存后生效。列表和详情返回 `phones` 字符串数组。PATCH 提交完整的 `phones` 数组，空数组清空所有号码，省略则保持原值。列表显示首个号码，所有号码均可搜索。
 
 `scripts/create_resume_table.mjs` 从环境变量读取 `DATABASE_URL`，默认只检查表结构，传入 `--apply` 才会建表或迁移。旧表迁移会删除 `period` 和 `sort_order`，执行前先备份并核对日期。

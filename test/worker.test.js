@@ -20,7 +20,7 @@ const env = {
   },
 };
 const sql = { query: async (query, params) => (await db.query(query, params)).rows };
-const profileMigration = readFileSync(new URL("../scripts/add_friend_birthday_phones.sql", import.meta.url), "utf8");
+const profileMigration = readFileSync(new URL("../scripts/shared_person_profile.sql", import.meta.url), "utf8");
 
 before(async () => {
   await db.exec(`
@@ -150,11 +150,11 @@ test("生日支持仅月日和完整日期，拒绝无效日期，省略保留�
   const path = "/api/friends/1";
   const original = (await call(path)).friend;
   assert.equal(original.birthday, null);
-  for (const birthday of ["02-29", "2000-02-29", "12-31"]) {
+  for (const birthday of ["02-29", "2000-02-29", "2001", "12-31"]) {
     assert.equal((await call(path, "PATCH", { birthday })).ok, true);
     assert.deepEqual((await call(path)).friend, { ...original, birthday });
   }
-  for (const birthday of ["02-30", "2021-02-29", "2020-04-31", "2999-01-01", "2001", "00-00", "2-1", null, 25]) {
+  for (const birthday of ["02-30", "2021-02-29", "2020-04-31", "2999-01-01", "2999", "00-00", "2-1", null, 25]) {
     assert.equal((await call(path, "PATCH", { birthday, city: "错误" })).status, 400);
   }
   assert.equal((await call(path, "PATCH", { workplace: "" })).ok, true);
@@ -180,8 +180,7 @@ test("多号码与生日可一起保存，支持修改、删除主号码、清�
   assert.deepEqual((await call(path)).friend, { ...original, phones: expected, birthday: "03-04" });
   const summary = (await call("/api/friends")).friends.find(f => f.id === 1);
   assert.deepEqual(summary.phones, expected);
-  assert.deepEqual((await sql.query("SELECT phones FROM friends WHERE id=1"))[0].phones, expected);
-  assert.equal((await sql.query("SELECT phone FROM people WHERE id=1"))[0].phone, " 123 ");
+  assert.deepEqual((await sql.query("SELECT phones FROM people WHERE id=1"))[0].phones, expected);
   assert.equal("birthday" in summary, false);
   assert.equal((await call(path, "PATCH", { phones: [phones[1], "555-0101"] })).ok, true);
   assert.deepEqual((await call(path)).friend, { ...original, phones: [phones[1], "555-0101"], birthday: "03-04" });
@@ -198,16 +197,19 @@ test("已有附加号码时也合并成一个数组，只导入一次", async ()
     CREATE SCHEMA staged;
     SET LOCAL search_path = staged;
     CREATE TABLE people(id int PRIMARY KEY, phone text);
-    CREATE TABLE friends(id int PRIMARY KEY, birthday text, extra_phones text[] NOT NULL DEFAULT '{}');
-    INSERT INTO people VALUES (1, '101'), (2, NULL);
-    INSERT INTO friends VALUES (1, '02-29', '{102,103}'), (2, NULL, '{201}');
+    CREATE TABLE friends(id int PRIMARY KEY, birthday text, phones text[] NOT NULL DEFAULT '{}');
+    CREATE TABLE contacts(id int PRIMARY KEY, birth_year smallint);
+    INSERT INTO people VALUES (1, '101'), (2, NULL), (3, NULL);
+    INSERT INTO friends VALUES (1, '02-29', '{101,102,103}'), (2, NULL, '{201}');
+    INSERT INTO contacts VALUES (3, 1980);
   `);
   try {
     await db.exec(profileMigration);
     await db.exec(profileMigration);
-    assert.deepEqual(await sql.query("SELECT * FROM friends ORDER BY id"), [
+    assert.deepEqual(await sql.query("SELECT id, birthday, phones FROM people ORDER BY id"), [
       { id: 1, birthday: "02-29", phones: ["101", "102", "103"] },
       { id: 2, birthday: null, phones: ["201"] },
+      { id: 3, birthday: "1980", phones: [] },
     ]);
   } finally {
     await db.exec("ROLLBACK");

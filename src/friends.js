@@ -1,20 +1,5 @@
 import { error, json, notFound, readBody } from "./http.js";
-import { validBirthday } from "./dates.js";
-
-function phoneList(input) {
-  if (!Array.isArray(input)) return null;
-  const seen = new Set();
-  const result = [];
-  for (const raw of input) {
-    if (typeof raw !== "string") return null;
-    const phone = raw.trim();
-    const digits = phone.replace(/[ ()（）-]/g, "");
-    if (!/^\+?[0-9]+$/.test(digits) || seen.has(digits)) return null;
-    seen.add(digits);
-    result.push(phone);
-  }
-  return result;
-}
+import { normalizeProfile } from "./person.js";
 
 function placeCities(config) {
   if (!config) return {};
@@ -29,12 +14,12 @@ export async function friends(sql, request, id, cityConfig) {
   if (request.method === "GET") {
     if (id === null) {
       const rows = await sql.query(`
-        SELECT p.id, p.name, f.phones, p.city, p.avatar_url, p.added_at, f.resume, f.workplace
+        SELECT p.id, p.name, p.phones, p.city, p.avatar_url, p.added_at, f.resume, f.workplace
         FROM friends f JOIN people p ON p.id = f.id`);
       return json({ friends: rows, place_cities: placeCities(cityConfig) });
     }
     const [friend] = await sql.query(`
-      SELECT p.id, p.name, f.phones, f.birthday, p.city, p.description,
+      SELECT p.id, p.name, p.phones, p.birthday, p.city, p.description,
              p.avatar_url, p.notes, p.added_at, f.resume, f.workplace
       FROM friends f JOIN people p ON p.id = f.id WHERE f.id = $1`, [id]);
     return friend ? json({ friend }) : notFound();
@@ -49,13 +34,12 @@ export async function friends(sql, request, id, cityConfig) {
   if (request.method !== "PATCH") return notFound();
   const body = await readBody(request);
   if (!body) return error("请求内容无效");
-  const fields = ["name", "notes", "city"].filter(key => Object.hasOwn(body, key));
-  const friendFields = ["resume", "workplace", "birthday"].filter(key => Object.hasOwn(body, key));
-  if ([...fields, ...friendFields].some(key => typeof body[key] !== "string")) return error("好友字段格式错误");
-  if (body.birthday?.trim() && !validBirthday(body.birthday.trim())) return error("请填写有效的生日");
-  const phones = Object.hasOwn(body, "phones") ? phoneList(body.phones) : undefined;
-  if (phones === null) return error("请检查电话号码格式，号码不能重复");
-  if (!fields.length && !friendFields.length && !phones) return error("无可更新字段");
+  const issue = normalizeProfile(body);
+  if (issue) return error(issue);
+  const fields = ["name", "notes", "city", "phones", "birthday"].filter(key => Object.hasOwn(body, key));
+  const friendFields = ["resume", "workplace"].filter(key => Object.hasOwn(body, key));
+  if ([...fields, ...friendFields].some(key => key !== "phones" && typeof body[key] !== "string")) return error("好友字段格式错误");
+  if (!fields.length && !friendFields.length) return error("无可更新字段");
 
   // 使用同一条语句锁定好友关系并更新两张表，任何一处失败都会回滚。
   const params = [id];
@@ -65,7 +49,6 @@ export async function friends(sql, request, id, cityConfig) {
     return `${key} = $${params.push(value)}`;
   }
   const updates = friendFields.map(assignment);
-  if (phones) updates.push("phones = $" + params.push(phones) + "::text[]");
   const target = updates.length
     ? `UPDATE friends SET ${updates.join(", ")} WHERE id = $1 RETURNING id`
     : "SELECT id FROM friends WHERE id = $1 FOR UPDATE";

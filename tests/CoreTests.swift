@@ -26,6 +26,21 @@ enum CoreTests {
         precondition(entry.range.hasSuffix("至今"))
         print("Partial dates OK")
 
+        precondition(Birthday().isEmpty && Birthday().value == "" && Birthday().problem == nil)
+        precondition(Birthday("02-29").label == "2月29日" && Birthday("02-29").problem == nil)
+        precondition(Birthday("2000-02-29").label == "2000年2月29日" && Birthday("2000-02-29").problem == nil)
+        for day in ["2023-02-29", "04-31", "12-00", "2999-01-01", "199-01-01"] {
+            precondition(Birthday(day).problem != nil)
+        }
+        var draft = Birthday("11-09")
+        draft.year = "1999"
+        precondition(draft.value == "1999-11-09")
+        draft.year = ""
+        precondition(draft.value == "11-09")
+        draft.day = 0
+        precondition(draft.problem != nil)
+        print("Full and yearless birthdays OK")
+
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let rows = try decoder.decode([Friend].self, from: Data("""
@@ -35,7 +50,19 @@ enum CoreTests {
         precondition(Friend.ordered(rows).map(\.id) == [3, 2, 1])
         precondition(rows[0].displayName == "未命名" && rows[0].initial == "#")
         precondition(rows[1].matches("alice") && rows[1].matches("812") && !rows[1].matches("xxx"))
-        precondition(rows[1].phone == "+1 (38) 12-34" && rows[1].matches("1381234"))
+        precondition(rows[1].phones == ["+1 (38) 12-34"] && rows[1].matches("1381234"))
+        let profile = try decoder.decode(Friend.self, from: Data("""
+        {"id":2,"phone":"  010-1234 ","extra_phones":["+1 202 555 0142","138 0000 0123"],"birthday":"09-18"}
+        """.utf8))
+        precondition(profile.phones.count == 3 && profile.matches("5550142") && profile.matches("1380000"))
+        precondition(!profile.matches("0142138") && profile.birthday == "09-18")
+        precondition(Friend.phoneProblem(profile.phones) == nil)
+        precondition(Friend.phoneProblem(["123-456", "123 456"]) != nil)
+        precondition(Friend.phoneProblem(["+1234a"]) != nil)
+        let replaced = profile.editing(phones: ["  ", " 186 0000 0123 "])
+        precondition(replaced.phones == ["186 0000 0123"] && replaced.birthday == profile.birthday)
+        let removed = replaced.editing(birthday: "", phones: [])
+        precondition(removed.birthday == nil && removed.phones.isEmpty)
         precondition(rows[2].cityLabel == "上海" && rows[2].matches("上海"))
         precondition(rows[2].editing(city: " 上海 ").city == "Shanghai")
         let cities = try decoder.decode([Friend].self, from: Data("""

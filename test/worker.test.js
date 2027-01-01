@@ -31,9 +31,11 @@ before(async () => {
     CREATE TABLE resume (id serial PRIMARY KEY, kind text NOT NULL, start_date text NOT NULL,
       end_date text, title text NOT NULL, subtitle text NOT NULL, detail text NOT NULL);
   `);
-  const migration = readFileSync(new URL("../scripts/add_friend_workplace.sql", import.meta.url), "utf8");
-  await db.exec(migration);
-  await db.exec(migration);
+  for (const name of ["add_friend_workplace", "add_friend_birthday_phones"]) {
+    const migration = readFileSync(new URL("../scripts/" + name + ".sql", import.meta.url), "utf8");
+    await db.exec(migration);
+    await db.exec(migration);
+  }
 });
 after(() => db.close());
 
@@ -57,14 +59,14 @@ test("联系人列表精简，详情保留备注，修改仅限好友", async ()
   const { friends } = await call("/api/friends");
   assert.equal(friends.length, 2);
   assert.deepEqual(Object.keys(friends[0]).sort(),
-    ["added_at", "avatar_url", "city", "id", "name", "phone", "resume", "workplace"]);
+    ["added_at", "avatar_url", "city", "extra_phones", "id", "name", "phone", "resume", "workplace"]);
   assert.equal(friends.find(f => f.id === 1).resume, "first");
   assert.equal(friends.find(f => f.id === 3).resume, null);
   assert.equal((await call("/api/friends/1")).friend.notes, "note");
   assert.equal((await call("/api/friends/2", "PATCH", { name: "X" })).status, 404);
   assert.equal((await call("/api/friends/2", "PATCH", { resume: "X" })).status, 404);
   assert.equal((await call("/api/friends/1", "PATCH", { name: "O'Brien" })).status, 200);
-  assert.equal((await call("/api/friends/1", "PATCH", { phone: "100", resume: "new" })).ok, true);
+  assert.equal((await call("/api/friends/1", "PATCH", { phones: ["100"], resume: "new" })).ok, true);
   const { friend } = await call("/api/friends/1");
   assert.equal(friend.name, "O'Brien");
   assert.equal(friend.phone, "100");
@@ -139,12 +141,58 @@ test("仅编辑和清空城市，不返回或改写共享省份", async () => {
   assert.equal((await sql.query("SELECT province FROM people WHERE id = 1"))[0].province, "江西");
 });
 
+test("生日支持仅月日和完整日期，拒绝无效日期，省略保留、留空清除", async () => {
+  const path = "/api/friends/1";
+  const original = (await call(path)).friend;
+  assert.equal(original.birthday, null);
+  for (const birthday of ["02-29", "2000-02-29", "12-31"]) {
+    assert.equal((await call(path, "PATCH", { birthday })).ok, true);
+    assert.deepEqual((await call(path)).friend, { ...original, birthday });
+  }
+  for (const birthday of ["02-30", "2021-02-29", "2020-04-31", "2999-01-01", "2001", "00-00", "2-1", null, 25]) {
+    assert.equal((await call(path, "PATCH", { birthday, city: "错误" })).status, 400);
+  }
+  assert.equal((await call(path, "PATCH", { workplace: "" })).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...original, birthday: "12-31" });
+  assert.equal((await call(path, "PATCH", { birthday: "" })).ok, true);
+  assert.deepEqual((await call(path)).friend, original);
+});
+
+test("多号码与生日可一起保存，支持修改、删除主号码、清空和独立更新", async () => {
+  const path = "/api/friends/1";
+  const original = (await call(path)).friend;
+  const phones = [" 138 0000 0123 ", "+1 (202) 555-0100", "010-12345678"];
+  const patch = { phones, birthday: "03-04" };
+  assert.equal((await call(path, "PATCH", patch, "bad")).status, 401);
+  assert.equal((await call("/api/friends/2", "PATCH", patch)).status, 404);
+  assert.equal((await sql.query("SELECT phone FROM people WHERE id=2"))[0].phone, null);
+  for (const invalid of [null, "123", [42], [" "], ["12a"], ["123", "1 2-3"]]) {
+    assert.equal((await call(path, "PATCH", { ...patch, phones: invalid })).status, 400);
+  }
+  assert.deepEqual((await call(path)).friend, original);
+  assert.equal((await call(path, "PATCH", patch)).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...original, phone: phones[0].trim(), extra_phones: phones.slice(1), birthday: "03-04" });
+  const summary = (await call("/api/friends")).friends.find(f => f.id === 1);
+  assert.deepEqual(summary.extra_phones, phones.slice(1));
+  assert.equal("birthday" in summary, false);
+  assert.equal((await call(path, "PATCH", { phones: [phones[1], "555-0101"] })).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...original, phone: phones[1], extra_phones: ["555-0101"], birthday: "03-04" });
+  assert.equal((await call(path, "PATCH", { phones: [] })).ok, true);
+  assert.deepEqual((await call(path)).friend, { ...original, phone: null, extra_phones: [], birthday: "03-04" });
+  assert.equal((await call(path, "PATCH", { phones: [original.phone], birthday: "" })).ok, true);
+  assert.deepEqual((await call(path)).friend, original);
+});
+
 test("跨表更新失败时回滚，错误响应不暴露数据库内容", async (t) => {
   const log = t.mock.method(console, "error", () => {});
-  const result = await call("/api/friends/1", "PATCH", { name: "invalid", resume: "lost", workplace: "lost", city: "lost" });
+  const original = (await call("/api/friends/1")).friend;
+  const result = await call("/api/friends/1", "PATCH", {
+    name: "invalid", resume: "lost", workplace: "lost", city: "lost", phones: ["123", "456"], birthday: "01-01"
+  });
   assert.equal(result.status, 500);
   assert.equal(log.mock.calls[0].arguments.at(-1), "23514");
   assert.doesNotMatch(result.error, /people|invalid/);
+  assert.deepEqual((await call("/api/friends/1")).friend, original);
   assert.notEqual((await call("/api/friends/1")).friend.resume, "lost");
   assert.equal((await call("/api/friends/1")).friend.workplace, null);
   assert.equal((await call("/api/friends/1")).friend.city, null);

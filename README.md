@@ -65,6 +65,11 @@ npm run dev
 
 在联系人详情点“城市”，填写或清空所在城市。城市沿用与 contacts-app 共享的 `people.city`。联系人接口不读取或修改 `people.province`。PATCH 可以单独或一起提交 `city`、`workplace`，空字符串清空对应字段，省略则保留原值。修改城市不会改变认识地点分组。
 
+首次部署生日和多号码功能前执行 `scripts/add_friend_birthday_phones.sql`。它为 `friends` 增加可空的 `birthday` 和默认为空数组的 `extra_phones`，可重复执行。现有主号码和分组保持原样。
+
+- 在联系人详情点“生日”或“电话”即可编辑。生日按公历记录，年份可选。详情接口返回 `birthday`，PATCH 接受 `MM-DD` 或 `YYYY-MM-DD`，空字符串清除生日。
+- 在编辑页点“添加号码”可逐条添加，点减号可移除，保存后生效。列表和详情返回主号码 `phone` 与其余号码 `extra_phones`。PATCH 提交完整的 `phones` 字符串数组，首项写入与 contacts-app 共享的 `people.phone`，其余号码仅保存在好友资料中。空数组清空所有号码，省略则保持原值。所有号码均可搜索。
+
 `scripts/create_resume_table.mjs` 从环境变量读取 `DATABASE_URL`，默认只检查表结构，传入 `--apply` 才会建表或迁移。旧表迁移会删除 `period` 和 `sort_order`，执行前先备份并核对日期。
 
 `Check Worker` 工作流只测试和预检。首次发布时用 `npx wrangler secret put` 设置 `DATABASE_URL`，确认同一 Cloudflare 账号下的 `aigf-bridge` 已启用机主短信认证并导出 `OwnerLogin`，核对共享表结构后用 `npm run deploy` 部署。IPA 发布不会修改线上 Worker 或数据库。

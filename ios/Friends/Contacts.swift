@@ -104,8 +104,14 @@ private struct ContactRow: View {
                     if let workplace = friend.workplace, !workplace.isEmpty {
                         Text(workplace).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                     }
-                    if let phone = friend.phone, !phone.isEmpty {
-                        Text(phone).font(.subheadline).foregroundStyle(.secondary)
+                    if let phone = friend.phones.first {
+                        HStack(spacing: 6) {
+                            Text(phone)
+                            if friend.phones.count > 1 {
+                                Text("等 \(friend.phones.count) 个号码").font(.caption)
+                            }
+                        }
+                        .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -164,14 +170,13 @@ private struct FriendView: View {
                     editRow("认识于", value: friend.meetingPlace, placeholder: "添加履历", friend: friend)
                     editRow("当前工作单位", value: friend.workplace ?? "", placeholder: "添加单位", friend: friend)
                     editRow("城市", value: friend.cityLabel, placeholder: "添加城市", friend: friend)
+                    editRow("生日", value: Birthday(friend.birthday).label, placeholder: "添加生日", friend: friend)
+                    editRow("电话", value: friend.phones.joined(separator: "\n"), placeholder: "添加号码", friend: friend)
                 }
                 .disabled(data.loading || groups.loading)
 
-                Section {
-                    if let phone = friend.phone, !phone.isEmpty {
-                        LabeledContent("电话", value: phone)
-                    }
-                    if let date = friend.added {
+                if let date = friend.added {
+                    Section {
                         LabeledContent("添加时间") { Text(date, style: .date) }
                     }
                 }
@@ -184,7 +189,8 @@ private struct FriendView: View {
         .loading(data) { try await api.friend(id) }
         .sheet(item: $route.friendEditor) { friend in
             FriendEditor(friend: friend, groups: groups.value ?? [], draft: friend.meetingPlace,
-                         workplace: friend.workplace ?? "", city: friend.cityLabel) { updated in
+                         workplace: friend.workplace ?? "", city: friend.cityLabel, birthday: Birthday(friend.birthday),
+                         phoneRows: friend.phones.map { PhoneRow(value: $0) }) { updated in
                 data.value = updated
                 saved(updated)
                 route.friendEditor = nil
@@ -212,12 +218,20 @@ private struct FriendView: View {
     }
 }
 
+private struct PhoneRow: Identifiable, Equatable {
+    let id = UUID()
+    var value: String
+}
+
 private struct FriendEditor: View {
     let friend: Friend
     let groups: [FriendGroup]
     @State var draft: String
     @State var workplace: String
     @State var city: String
+    @State var birthday: Birthday
+    @State var phoneRows: [PhoneRow]
+    @FocusState private var focusedPhone: UUID?
     let saved: (Friend) -> Void
     @Environment(API.self) private var api
     @Environment(\.dismiss) private var dismiss
@@ -225,10 +239,14 @@ private struct FriendEditor: View {
     @State private var failure: String?
 
     private var place: String { Friend.normalizedPlace(draft) }
+    private var phones: [String] { Friend.cleanPhones(phoneRows.map(\.value)) }
+    private var phoneProblem: String? { phones == friend.phones ? nil : Friend.phoneProblem(phones) }
     private var changed: Bool {
         place != friend.meetingPlace || workplace.trimmed != (friend.workplace ?? "")
             || city.trimmed != friend.cityLabel
+            || birthday.value != (friend.birthday ?? "") || phones != friend.phones
     }
+    private var canSave: Bool { changed && birthday.problem == nil && phoneProblem == nil }
 
     var body: some View {
         NavigationStack {
@@ -248,6 +266,8 @@ private struct FriendEditor: View {
                 Section("城市") {
                     field("所在城市", text: $city, clear: "清空城市")
                 }
+                birthdaySection
+                phonesSection
                 if let failure {
                     Text(failure).foregroundStyle(.red).font(.callout)
                 }
@@ -274,6 +294,8 @@ private struct FriendEditor: View {
             .onChange(of: draft) { failure = nil }
             .onChange(of: workplace) { failure = nil }
             .onChange(of: city) { failure = nil }
+            .onChange(of: birthday) { failure = nil }
+            .onChange(of: phoneRows) { failure = nil }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("编辑联系人")
             .navigationBarTitleDisplayMode(.inline)
@@ -283,12 +305,68 @@ private struct FriendEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() }
-                    else { Button("保存", action: submit).disabled(!changed) }
+                    else { Button("保存", action: submit).disabled(!canSave) }
                 }
             }
         }
         .interactiveDismissDisabled(saving)
         .ready("friend-edit")
+    }
+
+    private var birthdaySection: some View {
+        Section {
+            HStack {
+                TextField("年份（选填）", text: $birthday.year)
+                    .keyboardType(.numberPad).accessibilityLabel("出生年份，选填")
+                    .onChange(of: birthday.year) {
+                        birthday.year = String(birthday.year.filter { $0.isASCII && $0.isNumber }.prefix(4))
+                    }
+                dateMenu("月", value: $birthday.month, maximum: 12)
+                dateMenu("日", value: $birthday.day, maximum: 31)
+                if !birthday.isEmpty {
+                    Button("清空生日", systemImage: "xmark.circle.fill") { birthday = Birthday() }
+                        .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+                }
+            }
+        } header: {
+            Text("生日")
+        } footer: {
+            if let message = birthday.problem { Text(message).foregroundStyle(.red) }
+        }
+    }
+
+    private func dateMenu(_ unit: String, value: Binding<Int>, maximum: Int) -> some View {
+        Picker("生日" + unit, selection: value) {
+            Text(unit).tag(0)
+            ForEach(1...maximum, id: \.self) { n in Text("\(n)\(unit)").tag(n) }
+        }
+        .labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
+    }
+
+    private var phonesSection: some View {
+        Section {
+            ForEach($phoneRows) { $row in
+                let id = row.id
+                HStack {
+                    TextField("电话号码", text: $row.value)
+                        .keyboardType(.phonePad).focused($focusedPhone, equals: id)
+                    Button("移除号码", systemImage: "minus.circle.fill") {
+                        phoneRows.removeAll { $0.id == id }
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.red)
+                }
+            }
+            Button("添加号码", systemImage: "plus.circle.fill") {
+                let row = PhoneRow(value: "")
+                phoneRows.append(row)
+                focusedPhone = row.id
+            }
+        } header: {
+            Text("电话")
+        } footer: {
+            if let phoneProblem { Text(phoneProblem).foregroundStyle(.red) }
+            else if phoneRows.count > 1 { Text("第一个号码是主号码。") }
+        }
     }
 
     private func field(_ prompt: String, text: Binding<String>, clear: String) -> some View {
@@ -302,13 +380,14 @@ private struct FriendEditor: View {
     }
 
     private func submit() {
-        guard !saving, changed else { return }
+        guard !saving, canSave else { return }
         saving = true
         failure = nil
         Task {
             defer { saving = false }
             do {
-                saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace, city: city))
+                saved(try await api.saveContact(friend, meetingPlace: place, workplace: workplace, city: city,
+                                                birthday: birthday.value, phones: phones))
             } catch is CancellationError {} catch { failure = error.localizedDescription }
         }
     }

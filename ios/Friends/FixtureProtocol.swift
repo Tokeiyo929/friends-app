@@ -5,8 +5,9 @@ import os
 final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
     private static let profile = OSAllocatedUnfairLock(initialState: [
-        "resume": "海滨大学", "workplace": "远山创意工作室", "city": "Fuzhou"
+        "resume": "海滨大学", "workplace": "远山创意工作室", "city": "Fuzhou", "birthday": "09-18"
     ])
+    private static let phones = OSAllocatedUnfairLock(initialState: ["138 0000 0123", "+1 202 555 0128"])
     private static let pending = OSAllocatedUnfairLock<FixtureProtocol?>(initialState: nil)
 
     static var hasPendingResponse: Bool { pending.withLock { $0 != nil } }
@@ -22,6 +23,13 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     private func profileJSON(_ field: String) -> String {
         let value = Self.profile.withLock { $0[field] }
         return String(decoding: try! JSONEncoder().encode(value), as: UTF8.self)
+    }
+
+    private var phoneFields: String {
+        let numbers = Self.phones.withLock { $0 }
+        let primary = String(decoding: try! JSONEncoder().encode(numbers.first), as: UTF8.self)
+        let extras = String(decoding: try! JSONEncoder().encode(Array(numbers.dropFirst())), as: UTF8.self)
+        return #""phone":\#(primary),"extra_phones":\#(extras)"#
     }
 
     static func requests(_ url: URL) -> Int {
@@ -108,7 +116,7 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         case ("GET", "/api/friends"):
             return (200, """
             {"place_cities":{"海滨大学":"广州","星图科技":"上海"},"friends":[
-                {"id":1,"name":"林晓雨","phone":"138 0000 0123","added_at":"2020-09-01T00:00:00.000Z","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace")),
+                {"id":1,"name":"林晓雨",\(phoneFields),"added_at":"2020-09-01T00:00:00.000Z","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace")),
                  "city":\(profileJSON("city"))},
                 {"id":2,"name":"陈言","phone":"135 0000 0793","avatar_url":"https://example.invalid/missing","resume":" 海滨大学 "},
                 {"id":"3","name":"Alex Chen · 开源社区开发者大会志愿者小组","phone":"+1 202 555 0142","added_at":"2021-04-22T10:20:00Z","resume":"星图科技"},
@@ -118,13 +126,20 @@ final class FixtureProtocol: URLProtocol, @unchecked Sendable {
             """)
         case ("GET", "/api/friends/1"):
             return (200, """
-            {"friend":{"id":1,"name":"林晓雨","phone":"138 0000 0123","city":\(profileJSON("city")),
+            {"friend":{"id":1,"name":"林晓雨",\(phoneFields),"city":\(profileJSON("city")),"birthday":\(profileJSON("birthday")),
               "added_at":"2020-09-01T00:00:00.000Z","description":"产品设计师，喜欢摄影和徒步。",
               "notes":"大学摄影社同学。\\n下次见面记得带上冲洗好的胶片照片。","resume":\(profileJSON("resume")),"workplace":\(profileJSON("workplace"))}}
             """)
         case ("PATCH", "/api/friends/1"):
-            guard let fields = body() as? [String: String], !fields.isEmpty,
-                  fields.keys.allSatisfy({ ["resume", "workplace", "city"].contains($0) }) else { return (400, "{}") }
+            var changes = body()
+            guard !changes.isEmpty else { return (400, "{}") }
+            let numbers = changes.removeValue(forKey: "phones")
+            guard let fields = changes as? [String: String],
+                  fields.keys.allSatisfy({ ["resume", "workplace", "city", "birthday"].contains($0) }) else { return (400, "{}") }
+            if let numbers {
+                guard let values = numbers as? [String] else { return (400, "{}") }
+                Self.phones.withLock { $0 = values }
+            }
             Self.profile.withLock { profile in
                 for (key, value) in fields { profile[key] = value.isEmpty ? nil : value }
             }

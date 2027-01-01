@@ -192,14 +192,22 @@ final class API {
         try await request(Detail.self, "api/friends/\(id)").friend
     }
 
+    private struct ContactChanges: Encodable, Equatable {
+        var resume, workplace, city, birthday: String?
+        var phones: [String]?
+    }
+
     func saveContact(_ friend: Friend, meetingPlace: String? = nil, workplace: String? = nil,
-                     city: String? = nil) async throws -> Friend {
-        let updated = friend.editing(meetingPlace: meetingPlace, workplace: workplace, city: city)
-        var changes: [String: String] = [:]
-        if updated.meetingPlace != friend.meetingPlace { changes["resume"] = updated.meetingPlace }
-        if updated.workplace != friend.workplace { changes["workplace"] = updated.workplace ?? "" }
-        if updated.city != friend.city { changes["city"] = updated.city ?? "" }
-        guard !changes.isEmpty else { return friend }
+                     city: String? = nil, birthday: String? = nil, phones: [String]? = nil) async throws -> Friend {
+        let updated = friend.editing(meetingPlace: meetingPlace, workplace: workplace, city: city,
+                                     birthday: birthday, phones: phones)
+        var changes = ContactChanges()
+        if updated.meetingPlace != friend.meetingPlace { changes.resume = updated.meetingPlace }
+        if updated.workplace != friend.workplace { changes.workplace = updated.workplace ?? "" }
+        if updated.city != friend.city { changes.city = updated.city ?? "" }
+        if updated.birthday != friend.birthday { changes.birthday = updated.birthday ?? "" }
+        if updated.phones != friend.phones { changes.phones = updated.phones }
+        guard changes != ContactChanges() else { return friend }
         let body = try JSONEncoder().encode(changes)
         let result = try await request(OK.self, "api/friends/\(friend.id)", method: "PATCH", body: body)
         guard result.ok else { throw ServiceError.invalid }

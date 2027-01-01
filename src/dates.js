@@ -6,6 +6,14 @@ function validDate(value) {
   return day > 0 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+export function validBirthday(value) {
+  // 年份未知时用闰年校验月日，不把占位年份写入数据库。
+  if (value.length === 5) return validDate("2000-" + value);
+  if (value.length !== 10 || !validDate(value)) return false;
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+  return value <= today;
+}
+
 export function dateError(start, end) {
   if (!validDate(start)) return "开始时间无效";
   if (end && !validDate(end)) return "结束时间无效";
